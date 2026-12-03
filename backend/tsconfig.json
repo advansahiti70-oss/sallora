@@ -8,5 +8,5 @@
     "types": ["node"],
     "noEmit": true
   },
-  "include": ["src", "test", "drizzle.config.ts"]
+  "include": ["src", "demo", "test", "drizzle.config.ts"]
 }

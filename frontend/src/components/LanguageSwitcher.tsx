@@ -1,4 +1,5 @@
 import { LANGUAGES, languageNames, type Language } from '../i18n/messages'
+import './LanguageSwitcher.css'
 
 type LanguageSwitcherProps = {
   value: Language

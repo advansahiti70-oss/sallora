@@ -13,11 +13,12 @@
   },
   "scripts": {
     "dev": "concurrently --kill-others --names backend,frontend --prefix-colors blue,yellow \"npm run dev -w backend\" \"npm run dev -w frontend\"",
+    "demo": "concurrently --kill-others --names backend,frontend --prefix-colors blue,yellow \"npm run demo -w backend\" \"npm run dev -w frontend\"",
     "db:migrate": "npm run db:migrate -w backend",
     "db:generate": "npm run db:generate -w backend --",
     "db:diagram": "npm run db:diagram -w backend",
     "db:studio": "npm run db:studio -w backend",
-    "test": "npm test -w backend",
+    "test": "npm test --workspaces",
     "typecheck": "npm run typecheck --workspaces",
     "lint": "npm run lint -w frontend",
     "build": "npm run build --workspaces"

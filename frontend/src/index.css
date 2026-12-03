@@ -1,3 +1,9 @@
+/* The page's writing and paper: Ink on Crema. The table board swaps them (board/Board.css). */
+:root {
+  --pen: var(--ink);
+  --paper: var(--crema);
+}
+
 *,
 *::before,
 *::after {
@@ -10,8 +16,8 @@ html {
 
 body {
   margin: 0;
-  background: var(--crema);
-  color: var(--ink);
+  background: var(--paper);
+  color: var(--pen);
   font-family: var(--font-sans);
   font-size: 1.0625rem;
   line-height: 1.55;
@@ -21,9 +27,9 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Ink, never Saffron: thin Saffron lines disappear on Crema. */
+/* Never Saffron: thin Saffron lines disappear on Crema. */
 :focus-visible {
-  outline: 3px solid var(--ink);
+  outline: 3px solid var(--pen);
   outline-offset: 3px;
 }
 

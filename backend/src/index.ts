@@ -3,8 +3,8 @@ import { createApp } from './app.js'
 import { config } from './config.js'
 import { countMigrations, openDatabase } from './db/client.js'
 
-const { sqlite } = openDatabase()
-const app = createApp({ sqlite })
+const { sqlite, db } = openDatabase()
+const app = createApp({ sqlite, db })
 
 const server = serve({ fetch: app.fetch, port: config.port, hostname: config.host }, (info) => {
   console.log(`Sallora API: http://localhost:${info.port}  ·  health check: http://localhost:${info.port}/health`)

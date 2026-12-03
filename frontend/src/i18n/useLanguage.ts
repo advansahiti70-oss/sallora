@@ -27,9 +27,7 @@ export function useLanguage() {
 
   useEffect(() => {
     document.documentElement.lang = language
-    document.title = t.title
-    document.querySelector('meta[name="description"]')?.setAttribute('content', t.description)
-  }, [language, t])
+  }, [language])
 
   const chooseLanguage = (next: Language) => {
     setLanguage(next)

@@ -9,7 +9,7 @@ describe('GET /health', () => {
     const { sqlite, db } = openDatabase(':memory:')
     migrateDatabase(db)
 
-    const res = await createApp({ sqlite }).request('/health')
+    const res = await createApp({ sqlite, db }).request('/health')
     const body = (await res.json()) as HealthResponse
 
     assert.equal(res.status, 200)
@@ -23,18 +23,18 @@ describe('GET /health', () => {
   })
 
   test('answers 503 and says what to run when the database has no tables yet', async () => {
-    const { sqlite } = openDatabase(':memory:')
+    const { sqlite, db } = openDatabase(':memory:')
 
-    const res = await createApp({ sqlite }).request('/health')
+    const res = await createApp({ sqlite, db }).request('/health')
     const body = (await res.json()) as HealthResponse
 
     assert.equal(res.status, 503)
     assert.deepEqual(body.database, { status: 'not_migrated', hint: 'Run: npm run db:migrate' })
   })
 
-  test('any other path is a JSON 404, because there are no other endpoints yet', async () => {
-    const { sqlite } = openDatabase(':memory:')
-    const res = await createApp({ sqlite }).request('/api/tables')
+  test('a path that does not exist is a JSON 404', async () => {
+    const { sqlite, db } = openDatabase(':memory:')
+    const res = await createApp({ sqlite, db }).request('/api/nothing-here')
     assert.equal(res.status, 404)
   })
 })

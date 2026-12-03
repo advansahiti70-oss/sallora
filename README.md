@@ -32,6 +32,16 @@ The tables are also printed by step 2. To browse them, run `npm run db:studio` o
 
 *The landing page. [PDF in English, Albanian and Macedonian](docs/hand-in/weekend-2-landing-page.pdf).*
 
+## See the live table board
+
+```bash
+npm run demo
+```
+
+Open http://localhost:5173/board, on a second screen too. A practice café with guests who don't exist is running in real time: tables start waiting after 5 minutes, and *On my way*, *Served* and *Cleared* count on every open board at once. It uses its own database (`backend/data/demo.db`) and starts the same evening again every time. Stop `npm run dev` first: both use the same ports.
+
+There is no sign-in yet, so the board only runs on your own computer.
+
 ## Hand-in: Weekend 2
 
 - **Front end:** [`frontend/`](frontend/): React + Vite, one landing page in the brand colours and fonts, in Albanian, Macedonian and English.
@@ -59,4 +69,5 @@ The tables are also printed by step 2. To browse them, run `npm run db:studio` o
 ## Status
 
 - Weekend 1: business, brand and rules. ⚠️ Still to do: the two real interviews ([guide](docs/research/interview-guide.md)), pasted into [`docs/business.md` §1](docs/business.md#1-the-problem).
-- Weekend 2: the frame (landing page, `/health`, the data model with its first migration). No features yet.
+- Weekend 2: the frame (landing page, `/health`, the data model with its first migration).
+- December 2026: the live table board (`npm run demo`), and the first [camera test](box/README.md). Next: the camera test with a real video, sign-in, and alerts on the waiters' phones.

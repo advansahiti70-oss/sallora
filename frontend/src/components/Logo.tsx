@@ -1,7 +1,9 @@
+import './Logo.css'
+
 type LogoProps = { className?: string }
 
 /**
- * The Sallora wordmark, drawn from docs/brand/sallora-logo-light.svg.
+ * The Sallora wordmark, drawn from docs/brand/sallora-logo-light.svg. On Ink its letters are Crema, like sallora-logo-dark.svg.
  * The "o" is a round table seen from above and the saffron arc is its timer. The arc fills once,
  * like a timer: the only animation the brand book allows. Decorative here: the page names Sallora in text.
  */

@@ -1,0 +1,341 @@
+/*
+ * The live table board: Crema on Ink. Status colours always sit on Ink, always with a word and a timer (brand book).
+ * Made for a phone in one hand: big numbers, big buttons, and what needs somebody comes first.
+ */
+
+html:has(.board),
+.board {
+  --pen: var(--crema);
+  --paper: var(--ink);
+}
+
+.board {
+  --quiet: color-mix(in srgb, var(--pen) 72%, var(--paper));
+  --raised: color-mix(in srgb, var(--pen) 7%, var(--paper));
+  --edge: color-mix(in srgb, var(--pen) 30%, var(--paper));
+  min-height: 100vh;
+  min-height: 100svh;
+  padding: max(14px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(28px, env(safe-area-inset-bottom))
+    max(16px, env(safe-area-inset-left));
+  background: var(--paper);
+  color: var(--pen);
+  line-height: 1.25;
+}
+
+.board [data-state] {
+  --status: var(--quiet); /* reserved and closed tables */
+}
+.board [data-state='free'] {
+  --status: var(--status-free);
+}
+.board [data-state='seated'] {
+  --status: var(--status-seated);
+}
+.board [data-state='waiting'] {
+  --status: var(--status-waiting);
+}
+.board [data-state='needs_clearing'] {
+  --status: var(--status-clear);
+}
+.board [data-state='offline'] {
+  --status: var(--status-offline);
+}
+
+/* Top */
+
+.board__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.board__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 20px;
+  min-width: 0;
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.board__logo {
+  width: 112px;
+  height: auto;
+  overflow: visible;
+}
+
+.board__venue {
+  color: var(--quiet);
+}
+
+.board__notice {
+  margin: 16px 0 0;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--pen);
+  color: var(--paper);
+  font-weight: 600;
+}
+
+.board__nothing {
+  margin: 30vh 0 0;
+  color: var(--quiet);
+  text-align: center;
+}
+
+.board__heading {
+  margin: 0 0 12px;
+  font-size: 1.0625rem;
+  font-weight: 800;
+}
+
+.board__main {
+  display: grid;
+  gap: 24px;
+  margin-top: 18px;
+}
+
+/* Without a connection everything fades, so nobody trusts an old board. */
+.board[data-live='false'] :is(.calls, .tables) {
+  opacity: 0.45;
+}
+
+/* Sections */
+
+.sections {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sections__option {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1.5px solid var(--edge);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--pen);
+  font: 600 1rem/1 var(--font-sans);
+  cursor: pointer;
+}
+
+.sections__option[aria-pressed='true'] {
+  border-color: var(--pen);
+  background: var(--pen);
+  color: var(--paper);
+}
+
+.sections__calls {
+  font-family: var(--font-mono);
+  font-weight: 700;
+}
+
+/* Needs you */
+
+.calls__none {
+  margin: 0;
+  color: var(--quiet);
+}
+
+.calls__list,
+.tables__grid {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.call {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 11px 11px 14px;
+  border: 2px solid var(--status);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--status) 16%, var(--paper));
+}
+
+.call__number {
+  font: 700 1.75rem/1 var(--font-mono);
+}
+
+.call__what {
+  display: grid;
+  gap: 3px;
+}
+
+.call__word {
+  font-weight: 600;
+}
+
+.call__timer {
+  font: 500 1.125rem/1.1 var(--font-mono);
+}
+
+.action {
+  min-height: 52px;
+  padding: 0 14px;
+  border: 2px solid var(--pen);
+  border-radius: 12px;
+  background: var(--pen);
+  color: var(--paper);
+  font: 800 1rem/1.1 var(--font-sans);
+  cursor: pointer;
+}
+
+.action--quiet {
+  border-color: var(--edge);
+  background: transparent;
+  color: var(--pen);
+  font-weight: 600;
+}
+
+.action:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* All tables */
+
+.tables__grid {
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); /* three on a 360 px phone */
+}
+
+.tables__grid > li {
+  display: grid;
+}
+
+.tile {
+  display: grid;
+  grid-template-rows: auto auto 1fr;
+  justify-items: start;
+  gap: 4px;
+  min-height: 112px;
+  padding: 18px 8px 12px 10px;
+  border: 0;
+  border-radius: 14px;
+  background: linear-gradient(var(--status) 0 6px, var(--raised) 6px);
+  color: var(--pen);
+  font: inherit;
+  text-align: start;
+}
+
+button.tile {
+  cursor: pointer;
+}
+
+.tile[data-state='waiting'],
+.tile[data-state='needs_clearing'] {
+  background: linear-gradient(var(--status) 0 6px, color-mix(in srgb, var(--status) 22%, var(--paper)) 6px);
+}
+
+.tile__number {
+  font: 700 1.5rem/1 var(--font-mono);
+}
+
+.tile__word {
+  overflow-wrap: anywhere; /* long words on small phones */
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+.tile__mark {
+  color: var(--quiet);
+  font-size: 0.8125rem;
+}
+
+.tile__timer {
+  align-self: end;
+  color: var(--quiet);
+  font: 500 1rem/1 var(--font-mono);
+}
+
+.tile[data-state='waiting'] .tile__timer,
+.tile[data-state='needs_clearing'] .tile__timer {
+  color: var(--pen);
+}
+
+/* A table up close */
+
+.sheet {
+  width: min(100%, 440px);
+  max-width: none;
+  margin: auto auto 0;
+  padding: 0;
+  border: 0;
+  border-radius: 20px 20px 0 0;
+  background: linear-gradient(var(--status) 0 8px, color-mix(in srgb, var(--pen) 9%, var(--paper)) 8px);
+  color: var(--pen);
+}
+
+.sheet::backdrop {
+  background: color-mix(in srgb, var(--ink) 70%, transparent);
+}
+
+.sheet__body {
+  padding: 28px 20px max(20px, env(safe-area-inset-bottom));
+}
+
+.sheet__title {
+  margin: 0;
+  font-size: 1.375rem;
+  font-weight: 800;
+}
+
+.sheet__number {
+  margin-right: 8px;
+  font-family: var(--font-mono);
+}
+
+.sheet__timer {
+  margin: 6px 0 20px;
+  font: 700 2.75rem/1 var(--font-mono);
+}
+
+.sheet__actions {
+  display: grid;
+  gap: 10px;
+}
+
+/* A tablet at the bar, or a computer: what needs somebody stays in sight on the left */
+
+@media (min-width: 760px) {
+  .board {
+    padding-inline: max(24px, 2.5vw);
+  }
+
+  .board__main {
+    grid-template-columns: minmax(320px, 2fr) minmax(0, 5fr);
+    gap: 24px 32px;
+  }
+
+  .sections,
+  .tables:only-of-type {
+    grid-column: 1 / -1; /* while the box is silent, the tables are alone */
+  }
+
+  .calls {
+    position: sticky;
+    top: 20px;
+    align-self: start;
+  }
+
+  .tables__grid {
+    grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+    gap: 12px;
+  }
+
+  .sheet {
+    margin: auto;
+    border-radius: 20px;
+  }
+}
