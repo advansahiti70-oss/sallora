@@ -90,21 +90,21 @@ stateDiagram-v2
 ```mermaid
 sequenceDiagram
     participant Cam as Camera
-    participant Box as Sallora Box (in the venue)
+    participant SBox as Sallora Box (in the venue)
     participant Cloud as Sallora cloud
     participant W as Waiter (section)
     participant M as Manager
-    Cam->>Box: video frames (never leave the venue)
-    Box->>Cloud: T04 Seated 20:14:05 (event only)
-    Note over Box: no visit for 5 min
-    Box->>Cloud: T04 Waiting 20:19:05
+    Cam->>SBox: video frames (never leave the venue)
+    SBox->>Cloud: T04 Seated 20:14:05 (event only)
+    Note over SBox: no visit for 5 min
+    SBox->>Cloud: T04 Waiting 20:19:05
     Cloud->>W: "Table 4 has waited 5 minutes."
     alt answered within 2 min
         W->>Cloud: On my way
     else nobody answers
         Cloud->>M: "Table 4 has waited 7 minutes. Nobody answered."
     end
-    Box->>Cloud: T04 visit 20:20:10 (timer restarts)
+    SBox->>Cloud: T04 visit 20:20:10 (timer restarts)
 ```
 
 1. A guest sits at T04. The box sees a person in T04's zone for 60 seconds in a row, so **T04 → Seated** and the timer starts at 00:00.
