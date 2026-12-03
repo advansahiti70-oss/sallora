@@ -28,6 +28,7 @@ stateDiagram-v2
     Waiting --> NeedsClearing: guests gone 60 s, items left
     Seated --> Free: guests gone, table clear
     NeedsClearing --> Free: cleared (seen or tapped)
+    NeedsClearing --> Seated: new guests, person in zone 60 s
 ```
 
 | State | Colour | Meaning |
@@ -148,7 +149,7 @@ sequenceDiagram
 
 **Tables and timers**
 - **BR-07** A table becomes *Seated* only after a person has been in its zone for **60 seconds in a row**, so people walking past don't count.
-- **BR-08** A *visit* is someone standing at the table's edge for **5 seconds or more**, or a tap on *On my way* or *Served*. Every visit restarts that table's timer.
+- **BR-08** A *visit* is someone standing at the table's edge for **5 seconds or more**, or a tap on *On my way* or *Served*. A guest who stands up is not a visit: the box counts only **one more person than the guests who sit there**. Every visit restarts that table's timer.
 - **BR-09** The waiting threshold defaults to **5 minutes**. The owner or manager can set it from **2 to 15 minutes**. In v1 one value applies to every table in the venue.
 - **BR-10** *Needs clearing* means the guests have been gone 60 seconds or more and items are still on the table. Its alert comes after **3 minutes** (adjustable from 1 to 10).
 

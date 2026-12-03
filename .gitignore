@@ -24,3 +24,16 @@ Thumbs.db
 
 # TypeScript build info
 *.tsbuildinfo
+
+# Sallora Box: the model is downloaded (box/get_model.py), and test videos show real people.
+# None of this is ever committed: this repository is public.
+box/models/
+box/videos/
+box/results/
+*.mp4
+*.MP4
+*.mov
+*.MOV
+*.avi
+*.mkv
+*.webm
