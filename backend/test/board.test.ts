@@ -10,6 +10,7 @@ import { createLive, type Live } from '../src/board/live.js'
 import { migrateDatabase, openDatabase, type Db } from '../src/db/client.js'
 import { boxes, diningTables, sections, tableEvents, venues } from '../src/db/schema.js'
 import { hashToken } from '../src/tokens.js'
+import { addPerson } from './people.js'
 
 const KEY = 'the-box-key'
 const EVENING = Date.parse('2026-12-04T20:00:00.000Z')
@@ -18,8 +19,9 @@ const MINUTE = 60_000
 let app: ReturnType<typeof createApp>
 let db: Db
 let live: Live
+let ana: { cookie: string }
 
-/** A café with tables 4 and 7, and its box, at 20:00. */
+/** A café with tables 4 and 7, its box, and Ana who serves there, at 20:00. */
 beforeEach(() => {
   mock.timers.enable({ apis: ['Date'], now: EVENING })
   const opened = openDatabase(':memory:')
@@ -37,6 +39,7 @@ beforeEach(() => {
     ])
     .run()
   db.insert(boxes).values({ venueId: venue.id, serial: 'SB-1', tokenHash: hashToken(KEY) }).run()
+  ana = addPerson(db, venue.id, 'waiter', { name: 'Ana' })
 })
 afterEach(() => mock.timers.reset())
 
@@ -46,7 +49,8 @@ const post = (path: string, body: unknown, headers: Record<string, string> = {})
   app.request(path, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) })
 const fromBox = (events: unknown[], { key = KEY, sentAt = new Date().toISOString() } = {}) =>
   post('/api/box/events', { sentAt, events }, { Authorization: `Bearer ${key}` })
-const tap = (table: number, what: string) => post(`/api/tables/${table}/taps`, { tap: what })
+const tap = (table: number, what: string) => post(`/api/tables/${table}/taps`, { tap: what }, { Cookie: ana.cookie })
+const readBoard = async () => (await (await app.request('/api/board', { headers: { Cookie: ana.cookie } })).json()) as Board
 
 /** Time passes without a word from the box. */
 const silence = (minutes: number) => mock.timers.setTime(Date.now() + minutes * MINUTE)
@@ -65,7 +69,7 @@ async function boxSees(table: number, what: BoxEvent['kind'] | 'seated' | 'waiti
 }
 
 async function table(number: number) {
-  const board = (await (await app.request('/api/board')).json()) as Board
+  const board = await readBoard()
   const found = board.tables.find((t) => t.number === number)
   assert.ok(found)
   return { state: found.state, minutes: (Date.parse(board.now) - Date.parse(found.since)) / MINUTE }
@@ -80,7 +84,7 @@ const history = () =>
 describe('the board follows the box', () => {
   test('shows every table in order, with its section', async () => {
     await fromBox([])
-    const board = (await (await app.request('/api/board')).json()) as Board
+    const board = await readBoard()
     assert.equal(board.venue, 'Test café')
     assert.deepEqual(
       board.tables.map((t) => [t.number, t.section, t.state]),
@@ -264,7 +268,8 @@ describe('taps on the board', () => {
 
   test('refuses a tap sent by a form on another website', async () => {
     await boxSees(4, 'seated')
-    const res = await app.request('/api/tables/4/taps', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: '{"tap":"served"}' })
+    const headers = { 'Content-Type': 'text/plain', Cookie: ana.cookie }
+    const res = await app.request('/api/tables/4/taps', { method: 'POST', headers, body: '{"tap":"served"}' })
     assert.equal(res.status, 415)
   })
 })
@@ -272,7 +277,7 @@ describe('taps on the board', () => {
 describe('live updates', () => {
   /** Opens a board and reads the messages it gets. */
   async function openBoard() {
-    const res = await app.request('/api/board/live')
+    const res = await app.request('/api/board/live', { headers: { Cookie: ana.cookie } })
     assert.equal(res.headers.get('Content-Type'), 'text/event-stream')
     const reader = res.body!.pipeThrough(new TextDecoderStream()).getReader()
     let text = ''
@@ -314,7 +319,7 @@ describe('live updates', () => {
     await once(server, 'listening')
     const phone = new AbortController()
     const url = `http://localhost:${(server.address() as AddressInfo).port}/api/board/live`
-    const res = await fetch(url, { signal: phone.signal })
+    const res = await fetch(url, { signal: phone.signal, headers: { Cookie: ana.cookie } })
     await res.body!.getReader().read()
     assert.equal(live.open, 1)
 
@@ -322,14 +327,5 @@ describe('live updates', () => {
     for (let i = 0; i < 100 && live.open > 0; i++) await sleep(20)
     assert.equal(live.open, 0)
     server.close()
-  })
-
-  test('without a venue there is no board', async () => {
-    db.delete(venues).run()
-    for (const path of ['/api/board', '/api/board/live']) {
-      const res = await app.request(path)
-      assert.equal(res.status, 404)
-      assert.deepEqual(await res.json(), { error: 'no_venue' })
-    }
   })
 })

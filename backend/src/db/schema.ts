@@ -140,7 +140,28 @@ export const venueMembers = sqliteTable(
   ],
 )
 
-/** An invite link sent by email, WhatsApp or SMS (Flow 1.1 and 1.8). Only a hash of the token is kept. */
+/**
+ * A phone, tablet or computer where somebody is signed in (BR-25). The browser keeps the key in a cookie, and only a
+ * hash of it is here. It belongs to one person at one venue, so removing them from the team signs them out (BR-27).
+ * BR-06: nothing here says when somebody used the board. `expires_at` moves at most once a month.
+ */
+export const sessions = sqliteTable(
+  'sessions',
+  {
+    id: id(),
+    memberId: integer('member_id')
+      .notNull()
+      .references(() => venueMembers.id, { onDelete: 'cascade' }),
+    tokenHash: text('token_hash').notNull().unique(),
+    expiresAt: timestamp('expires_at').notNull(),
+  },
+  (t) => [index('sessions_member_idx').on(t.memberId)],
+)
+
+/**
+ * An invite link sent by email, WhatsApp or SMS (Flow 1.1 and 1.8). Only a hash of the token is kept. It works once,
+ * within 7 days (BR-24), and it also lets somebody who forgot their password choose a new one (BR-26).
+ */
 export const invites = sqliteTable(
   'invites',
   {
@@ -150,7 +171,7 @@ export const invites = sqliteTable(
     email: text('email'),
     phone: text('phone'),
     tokenHash: text('token_hash').notNull().unique(),
-    invitedBy: integer('invited_by').references(() => users.id, { onDelete: 'set null' }),
+    invitedBy: integer('invited_by').references(() => users.id, { onDelete: 'set null' }), // empty: Sallora made it
     expiresAt: timestamp('expires_at').notNull(),
     acceptedAt: timestamp('accepted_at'),
     createdAt: createdAt(),

@@ -1,5 +1,5 @@
 import type { BoardTable, TableState, Tap } from '@sallora/backend/contract'
-import { messages, type Language } from '../i18n/messages.ts'
+import { fill, messages, type Language } from '../i18n/messages.ts'
 
 export const tableName = (number: number) => `T${String(number).padStart(2, '0')}`
 
@@ -39,5 +39,5 @@ export function sentenceFor(table: BoardTable, now: number, language: Language):
   const minutes = Math.floor((now - Date.parse(table.since)) / 60_000)
   const plural = new Intl.PluralRules(language).select(minutes) === 'one' ? t.hasWaited_one : t.hasWaited_other
   const sentence = table.state === 'waiting' ? plural : t.hasToBeCleared
-  return sentence.replace('{n}', String(table.number)).replace('{m}', String(minutes))
+  return fill(sentence, { n: table.number, m: minutes })
 }

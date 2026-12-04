@@ -1,16 +1,14 @@
 import { serve } from '@hono/node-server'
 import { createApp } from './app.js'
 import { config } from './config.js'
-import { countMigrations, openDatabase } from './db/client.js'
+import { isUpToDate, openDatabase } from './db/client.js'
 
 const { sqlite, db } = openDatabase()
 const app = createApp({ sqlite, db })
 
 const server = serve({ fetch: app.fetch, port: config.port, hostname: config.host }, (info) => {
   console.log(`Sallora API: http://localhost:${info.port}  ·  health check: http://localhost:${info.port}/health`)
-  if (countMigrations(sqlite) === 0) {
-    console.warn('The database has no tables yet. Run: npm run db:migrate')
-  }
+  if (!isUpToDate(sqlite)) console.warn('The database is not up to date, so signing in will not work. Run: npm run db:migrate')
 })
 
 server.on('error', (error: NodeJS.ErrnoException) => {

@@ -17,14 +17,14 @@ Then:
 
 ```bash
 npm install          # 1. installs the front end and the back end
-npm run db:migrate   # 2. creates backend/data/sallora.db with its 23 tables, and lists them
+npm run db:migrate   # 2. creates backend/data/sallora.db with its 24 tables, and lists them
 npm run dev          # 3. starts both
 ```
 
 | Open | You should see |
 |---|---|
 | http://localhost:5173 | The landing page (switch SQ · MK · EN at the top right) |
-| http://localhost:3000/health | `{"status":"ok", … "database":{"status":"ok","migrations":1,"tables":[…23 names]}}` |
+| http://localhost:3000/health | `{"status":"ok", … "database":{"status":"ok","migrations":2,"tables":[…24 names]}}` |
 
 The tables are also printed by step 2. To browse them, run `npm run db:studio` or open `backend/data/sallora.db` in any SQLite viewer. Stop the servers with Ctrl+C.
 
@@ -38,9 +38,21 @@ The tables are also printed by step 2. To browse them, run `npm run db:studio` o
 npm run demo
 ```
 
-Open http://localhost:5173/board, on a second screen too. A practice café with guests who don't exist is running in real time: tables start waiting after 5 minutes, and *On my way*, *Served* and *Cleared* count on every open board at once. It uses its own database (`backend/data/demo.db`) and starts the same evening again every time. Stop `npm run dev` first: both use the same ports.
+Open http://localhost:5173/board and sign in as the waiter, the manager or the owner: the terminal shows who works there and the password. Open it on a second screen too. A practice café with guests who don't exist is running in real time: tables start waiting after 5 minutes, and *On my way*, *Served* and *Cleared* count on every open board at once. It uses its own database (`backend/data/demo.db`) and starts the same evening again every time. Stop `npm run dev` first: both use the same ports.
 
-There is no sign-in yet, so the board only runs on your own computer.
+The owner and the manager also have a **Team** page. Invite somebody there and open the link in a private window: you choose a password and see the same tables.
+
+## Open a real venue
+
+Nobody signs up by themselves. People join with an invite link, and the first one is for the owner:
+
+```bash
+npm run invite:owner "Kafe Rrapi" Prishtina XK 044123456
+```
+
+This adds the venue to `sallora.db` and prints a link that works once, within 7 days. Open it while `npm run dev` is running, choose a password, and you are the owner, who then invites the managers and waiters. Sallora doesn't send messages itself yet: whoever invites somebody sends them the link. The board stays empty until we can draw a venue's tables.
+
+Both servers only listen on your own computer. [What has to happen before Sallora goes online](docs/stack.md#before-sallora-goes-online)
 
 ## Hand-in: Weekend 2
 
@@ -60,9 +72,9 @@ There is no sign-in yet, so the board only runs on your own computer.
 |---|---|
 | [`docs/business.md`](docs/business.md) | The problem, the big picture, the market (competitors, customer count for Kosovo and North Macedonia), Lean Canvas, price, monthly costs, the first 10 customers |
 | [`docs/brand-book.md`](docs/brand-book.md) | Name and availability, tagline, logo, colours, fonts, tone of voice. Logo files are in [`docs/brand/`](docs/brand/). |
-| [`docs/rules-and-flows.md`](docs/rules-and-flows.md) | Roles and permissions, 4 flows, 23 business rules, what v1 will NOT do |
+| [`docs/rules-and-flows.md`](docs/rules-and-flows.md) | Roles and permissions, 4 flows, 27 business rules, what v1 will NOT do |
 | [`docs/stack.md`](docs/stack.md) | The technologies, one sentence on why for each, and how the parts fit |
-| [`docs/data-model.md`](docs/data-model.md) | The data model: diagram, 23 tables in 5 groups, how they link, what we never store |
+| [`docs/data-model.md`](docs/data-model.md) | The data model: diagram, 24 tables in 5 groups, how they link, what we never store |
 | [`docs/research/`](docs/research/) | A summary of the reel that inspired the idea, and the interview guide (SQ, MK, EN) |
 | [`CLAUDE.md`](CLAUDE.md) | Instructions so that Claude Code builds from these docs |
 
@@ -70,4 +82,4 @@ There is no sign-in yet, so the board only runs on your own computer.
 
 - Weekend 1: business, brand and rules. ⚠️ Still to do: the two real interviews ([guide](docs/research/interview-guide.md)), pasted into [`docs/business.md` §1](docs/business.md#1-the-problem).
 - Weekend 2: the frame (landing page, `/health`, the data model with its first migration).
-- December 2026: the live table board (`npm run demo`), and the first [camera test](box/README.md). Next: the camera test with a real video, sign-in, and alerts on the waiters' phones.
+- December 2026: the live table board (`npm run demo`), signing in and the team page, and the first [camera test](box/README.md). Next: the camera test with a real video, and alerts on the waiters' phones.

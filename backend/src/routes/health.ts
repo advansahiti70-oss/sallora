@@ -1,5 +1,5 @@
 import { Hono } from 'hono'
-import { countMigrations, listTables, type Sqlite } from '../db/client.js'
+import { countMigrations, isUpToDate, listTables, type Sqlite } from '../db/client.js'
 
 export type HealthResponse = {
   status: 'ok' | 'error'
@@ -11,14 +11,12 @@ export type HealthResponse = {
     | { status: 'error'; message: string }
 }
 
-/** GET /health: is the API up, and does the database have its tables? 200 if yes, 503 if not. */
+/** GET /health: is the API up, and does the database have all its tables? 200 if yes, 503 if not. */
 export function healthRoute(sqlite: Sqlite) {
   return new Hono().get('/health', (c) => {
     const base = { service: 'sallora-backend', time: new Date().toISOString() } as const
     try {
-      const migrations = countMigrations(sqlite)
-      const tables = listTables(sqlite)
-      if (migrations === 0 || tables.length === 0) {
+      if (!isUpToDate(sqlite)) {
         const body: HealthResponse = {
           status: 'error',
           ...base,
@@ -26,7 +24,8 @@ export function healthRoute(sqlite: Sqlite) {
         }
         return c.json(body, 503)
       }
-      const body: HealthResponse = { status: 'ok', ...base, database: { status: 'ok', migrations, tables } }
+      const database = { status: 'ok', migrations: countMigrations(sqlite), tables: listTables(sqlite) } as const
+      const body: HealthResponse = { status: 'ok', ...base, database }
       return c.json(body)
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)

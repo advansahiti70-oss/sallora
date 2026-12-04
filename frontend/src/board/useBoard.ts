@@ -1,15 +1,16 @@
 import type { Board, Tap } from '@sallora/backend/contract'
 import { useCallback, useEffect, useState } from 'react'
+import { call } from '../call'
 
 /** The server repeats the board every 15 seconds. After this long without a word, the connection is gone. */
 const SILENT_FOR_MS = 35_000
 const TRY_AGAIN_MS = 3_000
-const PATIENCE_MS = 8_000
 
-export type Connection = 'connecting' | 'live' | 'lost' | 'no_venue'
+/** `not_allowed` is for an installer, until the owner opens a setup window. */
+export type Connection = 'connecting' | 'live' | 'lost' | 'not_allowed'
 
 /** The live board from the server. It reconnects by itself, also after the phone was asleep in a pocket. */
-export function useBoard() {
+export function useBoard(onSignedOut: () => void) {
   const [board, setBoard] = useState<Board | null>(null)
   const [connection, setConnection] = useState<Connection>('connecting')
   const [clockError, setClockError] = useState(0)
@@ -37,30 +38,36 @@ export function useBoard() {
       wait(SILENT_FOR_MS, () => lose('lost'))
     }
 
-    const lose = (reason: Connection) => {
+    const lose = (reason: Connection, tryAgainIn = TRY_AGAIN_MS) => {
       stream?.close()
       setConnection(reason)
-      wait(TRY_AGAIN_MS, connect)
+      wait(tryAgainIn, connect)
     }
 
     async function connect() {
       const mine = ++attempt // a newer attempt makes this one stop
       stream?.close()
       clearTimeout(timer)
-      try {
-        const res = await fetch('/api/board', { signal: AbortSignal.timeout(PATIENCE_MS) })
-        const answer: unknown = await res.json().catch(() => null)
-        if (mine !== attempt) return
-        if (res.status === 404) return lose('no_venue')
-        if (!res.ok) return lose('lost')
-        hear(answer as Board)
-      } catch {
-        if (mine === attempt) lose('lost')
-        return
+      const answer = await call<Board>('GET', '/api/board')
+      if (mine !== attempt) return
+      if (!answer.ok) {
+        const { error } = answer.problem
+        if (error === 'signed_out') return onSignedOut()
+        if (error !== 'not_allowed') return lose('lost')
+        setBoard(null)
+        return lose('not_allowed')
       }
+      hear(answer.data)
+      const openedAt = Date.now()
       stream = new EventSource('/api/board/live')
       stream.addEventListener('board', (event) => hear(JSON.parse(event.data) as Board))
-      stream.addEventListener('error', () => mine === attempt && lose('lost'))
+      stream.addEventListener('error', () => {
+        if (mine !== attempt) return
+        // When a stream that lasted is over, we ask at once: perhaps this person was removed from the team (BR-27).
+        // If it broke right away, we wait, so that a board never asks in an endless hurry.
+        const lasted = Date.now() - openedAt > TRY_AGAIN_MS
+        lose('lost', lasted ? 0 : TRY_AGAIN_MS)
+      })
     }
 
     const wakeUp = () => {
@@ -77,25 +84,17 @@ export function useBoard() {
       document.removeEventListener('visibilitychange', wakeUp)
       window.removeEventListener('online', wakeUp)
     }
-  }, [show])
+  }, [show, onSignedOut])
 
   /** Sends a tap. False means that it didn't arrive, and the person should try again. */
   const tap = useCallback(
     async (table: number, what: Tap): Promise<boolean> => {
-      try {
-        const res = await fetch(`/api/tables/${table}/taps`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ tap: what }),
-          signal: AbortSignal.timeout(PATIENCE_MS),
-        })
-        if (res.ok) show((await res.json()) as Board)
-        return res.ok || res.status === 409 // 409: the table changed a moment ago, and the board already shows it
-      } catch {
-        return false
-      }
+      const answer = await call<Board>('POST', `/api/tables/${table}/taps`, { tap: what })
+      if (answer.ok) show(answer.data)
+      else if (answer.problem.error === 'signed_out') onSignedOut()
+      return answer.ok || answer.problem.error === 'not_now' // the table changed a moment ago, and the board already shows it
     },
-    [show],
+    [show, onSignedOut],
   )
 
   return { board, connection, clockError, tap }

@@ -42,6 +42,13 @@ Table venue_members {
   }
 }
 
+Table sessions {
+  id integer [pk]
+  member_id integer [not null]
+  token_hash text [not null, unique]
+  expires_at timestamp [not null]
+}
+
 Table invites {
   id integer [pk]
   venue_id integer [not null]
@@ -285,6 +292,7 @@ Table invoices {
 
 Ref: venue_members.venue_id > venues.id [delete: cascade]
 Ref: venue_members.user_id > users.id [delete: cascade]
+Ref: sessions.member_id > venue_members.id [delete: cascade]
 Ref: invites.venue_id > venues.id [delete: cascade]
 Ref: invites.invited_by > users.id [delete: set null]
 Ref: consents.venue_id > venues.id [delete: cascade]
@@ -324,6 +332,7 @@ TableGroup venue_and_people {
   venues
   users
   venue_members
+  sessions
   invites
   consents
   access_windows

@@ -1,16 +1,14 @@
 import { eq } from 'drizzle-orm'
 import { Hono } from 'hono'
-import { bodyLimit } from 'hono/body-limit'
 import { readForBox } from '../board/board.js'
 import { applyBoxEvents } from '../board/changes.js'
 import type { BoxAnswer, BoxEvent, TableState } from '../board/contract.js'
 import type { Live } from '../board/live.js'
 import type { Db } from '../db/client.js'
 import { boxes, TABLE_STATES } from '../db/schema.js'
+import { isObject, readFields } from '../json.js'
 import { hashToken } from '../tokens.js'
 
-const isObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 const isTime = (value: unknown): value is string => typeof value === 'string' && !Number.isNaN(Date.parse(value))
 const isCount = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 0
 const isState = (value: unknown): value is TableState => TABLE_STATES.includes(value as TableState)
@@ -30,15 +28,14 @@ function isEvent(value: unknown): value is BoxEvent {
 
 /** The door for the Sallora Box in the venue. It opens with the box's own key. */
 export function boxRoutes({ db, live }: { db: Db; live: Live }) {
-  // 64 KB is enough for hours of table events, and too small for a picture (BR-01).
-  return new Hono().post('/api/box/events', bodyLimit({ maxSize: 64 * 1024 }), async (c) => {
+  return new Hono().post('/api/box/events', async (c) => {
     const key = c.req.header('Authorization')?.match(/^Bearer (\S+)$/)?.[1]
     const box = key ? db.select().from(boxes).where(eq(boxes.tokenHash, hashToken(key))).get() : undefined
     if (!box) return c.json({ error: 'unknown_box' }, 401)
     if (box.venueId === null) return c.json({ error: 'box_has_no_venue' }, 403)
 
-    const message: unknown = await c.req.json().catch(() => null)
-    if (!isObject(message) || !isTime(message.sentAt) || !Array.isArray(message.events) || !message.events.every(isEvent)) {
+    const message = await readFields(c)
+    if (!isTime(message.sentAt) || !Array.isArray(message.events) || !message.events.every(isEvent)) {
       return c.json({ error: 'bad_message', expected: 'sentAt, and events with only: kind, table, at, state, people' }, 400)
     }
 

@@ -1,9 +1,12 @@
 import type { Board as BoardNow, BoardTable, Tap } from '@sallora/backend/contract'
 import { useEffect, useRef, useState } from 'react'
-import { LanguageSwitcher } from '../components/LanguageSwitcher'
-import { Logo } from '../components/Logo'
+import { call } from '../call'
+import { Sheet } from '../components/Sheet'
+import { StaffPage } from '../components/StaffPage'
 import type { Language, Messages } from '../i18n/messages'
 import { useLanguage } from '../i18n/useLanguage'
+import { SignedIn, type SignedInPage } from '../people/SignedIn'
+import { useHoldsStill } from '../useHoldsStill'
 import { usePage } from '../usePage'
 import './Board.css'
 import { byUrgency, clock, isIn, needsSomebody, sectionsOf, sentenceFor, tableName, tapsFor, wordFor } from './logic'
@@ -41,20 +44,8 @@ function useAnnouncement(board: BoardNow | null, section: string | null, languag
   return sentence
 }
 
-/** Just after the list has moved, a finger can land on the wrong table: a colleague was faster, or it was a double tap. */
-const HOLD_STILL_MS = 700
-
-/** Says whether a list has stood still long enough to trust a tap on it. */
-function useHoldsStill(list: BoardTable[]): () => boolean {
-  const movedAt = useRef(0)
-  const order = list.map((table) => table.number).join()
-  useEffect(() => {
-    movedAt.current = performance.now()
-  }, [order])
-  return () => performance.now() - movedAt.current > HOLD_STILL_MS
-}
-
-type TileProps = { table: BoardTable; now: number; t: Messages; canTap: boolean; onOpen: () => void }
+/** Without `onOpen` there is nothing to say about this table. */
+type TileProps = { table: BoardTable; now: number; t: Messages; canTap: boolean; onOpen?: () => void }
 
 function Tile({ table, now, t, canTap, onOpen }: TileProps) {
   const word = wordFor(table)
@@ -66,7 +57,7 @@ function Tile({ table, now, t, canTap, onOpen }: TileProps) {
       <span className="tile__timer">{clock(now - Date.parse(table.since))}</span>
     </>
   )
-  if (tapsFor(table.state).length === 0) {
+  if (!onOpen) {
     return (
       <div className="tile" data-state={word}>
         {content}
@@ -80,46 +71,10 @@ function Tile({ table, now, t, canTap, onOpen }: TileProps) {
   )
 }
 
-type SheetProps = { table: BoardTable; now: number; t: Messages; canTap: boolean; onTap: (tap: Tap) => void; onClose: () => void }
-
-/** A table up close, with its buttons. It slides nowhere: the timer arc in the logo is our only animation (brand book). */
-function Sheet({ table, now, t, canTap, onTap, onClose }: SheetProps) {
-  const dialog = useRef<HTMLDialogElement>(null)
-  useEffect(() => dialog.current?.showModal(), [])
-
-  return (
-    <dialog
-      ref={dialog}
-      className="sheet"
-      data-state={table.state}
-      aria-labelledby="sheet-title"
-      onClose={onClose}
-      onClick={(event) => event.target === event.currentTarget && event.currentTarget.close()} // a tap next to it
-    >
-      <div className="sheet__body">
-        <h2 id="sheet-title" className="sheet__title">
-          <span className="sheet__number">{tableName(table.number)}</span> {t[table.state]}
-        </h2>
-        <p className="sheet__timer">{clock(now - Date.parse(table.since))}</p>
-        <div className="sheet__actions">
-          {tapsFor(table.state).map((tap, i) => (
-            <button key={tap} type="button" className={i === 0 ? 'action' : 'action action--quiet'} disabled={!canTap} onClick={() => onTap(tap)}>
-              {t[tap]}
-            </button>
-          ))}
-          <button type="button" className="action action--quiet" onClick={() => dialog.current?.close()}>
-            {t.close}
-          </button>
-        </div>
-      </div>
-    </dialog>
-  )
-}
-
 /** The staff's live table board (docs/rules-and-flows.md, Flow 2). Everybody sees the same, and a tap counts for everybody. */
-export default function Board() {
-  const { language, chooseLanguage, t } = useLanguage()
-  const { board, connection, clockError, tap } = useBoard()
+function Board({ me, onSignedOut }: SignedInPage) {
+  const { language, chooseLanguage, t } = useLanguage(me)
+  const { board, connection, clockError, tap } = useBoard(onSignedOut)
   const now = useNow(clockError)
   const sections = sectionsOf(board?.tables ?? [])
   const { section, chooseSection } = useSection(sections)
@@ -131,10 +86,12 @@ export default function Board() {
   const shown = tables.filter((table) => isIn(section, table))
   const everyCall = tables.filter(needsSomebody).sort(byUrgency)
   const calling = everyCall.filter((table) => isIn(section, table))
-  const holdsStill = useHoldsStill(calling)
+  const holdsStill = useHoldsStill(calling.map((table) => table.number).join())
   const announcement = useAnnouncement(board, section, language)
   usePage({ title: calling.length > 0 ? `(${calling.length}) ${t.boardTitle}` : t.boardTitle, description: t.description, dark: true })
 
+  // The roles table: an installer sees the board, but On my way, Served and Cleared are for the venue's own people.
+  const tapsOn = (table: BoardTable) => (me.canTap ? tapsFor(table.state) : [])
   const canTap = connection === 'live' && !sending
   const send = async (table: number, what: Tap) => {
     setSending(true)
@@ -144,30 +101,29 @@ export default function Board() {
     if (arrived) setOpened(null)
   }
 
+  const signOut = async () => {
+    const { ok } = await call('POST', '/api/sign-out')
+    if (!ok) return setFailed(true)
+    chooseSection(null) // the next person on this phone may look after other tables
+    onSignedOut()
+  }
+
   const boxSilent = tables.length > 0 && tables.every((table) => table.state === 'offline')
   const notice = connection === 'lost' ? t.noConnection : boxSilent ? t.boxSilent : failed ? t.tapFailed : null
-  const up = tables.find((table) => table.number === opened && tapsFor(table.state).length > 0)
+  const up = tables.find((table) => table.number === opened && tapsOn(table).length > 0)
+  const nothing = connection === 'lost' ? null : connection === 'not_allowed' ? t.notAllowed : board ? t.noTables : t.oneMoment
 
   return (
-    <div className="board" data-live={connection === 'live'}>
-      <header className="board__top">
-        <h1 className="board__title">
-          <Logo className="board__logo" />
-          <span className="visually-hidden">Sallora </span>
-          <span className="board__venue">{board?.venue}</span>
-        </h1>
-        <LanguageSwitcher value={language} label={t.languageLabel} onChange={chooseLanguage} />
-      </header>
-
-      <div role="status">{notice && <p className="board__notice">{notice}</p>}</div>
+    <StaffPage venue={me.venue} language={language} onLanguage={chooseLanguage} notice={notice}>
+      <h1 className="visually-hidden">{t.tables}</h1>
       <div className="visually-hidden" aria-live="polite">
         {announcement}
       </div>
 
-      {board === null ? (
-        connection !== 'lost' && <p className="board__nothing">{connection === 'no_venue' ? t.noVenue : t.oneMoment}</p>
+      {tables.length === 0 ? (
+        nothing && <p className="staff__nothing">{nothing}</p>
       ) : (
-        <main className="board__main">
+        <main className="board" data-live={connection === 'live'}>
           {sections.length > 1 && (
             <div className="sections" role="group" aria-label={t.section}>
               {[null, ...sections].map((name) => {
@@ -184,13 +140,13 @@ export default function Board() {
 
           {!boxSilent && (
             <section className="calls" aria-labelledby="calls-title">
-              <h2 id="calls-title" className="board__heading">
+              <h2 id="calls-title" className="staff__heading">
                 {t.needsYou}
               </h2>
               {calling.length === 0 && <p className="calls__none">{t.nobodyNeedsYou}</p>}
               <ul className="calls__list">
                 {calling.map((table) => {
-                  const [answer] = tapsFor(table.state)
+                  const [answer] = tapsOn(table)
                   return (
                     <li key={table.number} className="call" data-state={table.state}>
                       <span className="call__number">{tableName(table.number)}</span>
@@ -212,21 +168,60 @@ export default function Board() {
           )}
 
           <section className="tables" aria-labelledby="tables-title">
-            <h2 id="tables-title" className="board__heading">
+            <h2 id="tables-title" className="staff__heading">
               {section ?? t.allTables}
             </h2>
             <ul className="tables__grid">
               {shown.map((table) => (
                 <li key={table.number}>
-                  <Tile table={table} now={now} t={t} canTap={canTap} onOpen={() => setOpened(table.number)} />
+                  <Tile table={table} now={now} t={t} canTap={canTap} onOpen={tapsOn(table).length > 0 ? () => setOpened(table.number) : undefined} />
                 </li>
               ))}
             </ul>
           </section>
+
+          {up && (
+            <Sheet
+              key={up.number}
+              title={
+                <>
+                  <span className="sheet__number">{tableName(up.number)}</span> {t[up.state]}
+                </>
+              }
+              state={up.state}
+              close={t.close}
+              onClose={() => setOpened(null)}
+            >
+              <p className="sheet__timer">{clock(now - Date.parse(up.since))}</p>
+              {tapsOn(up).map((what, i) => (
+                <button key={what} type="button" className={i === 0 ? 'action' : 'action action--quiet'} disabled={!canTap} onClick={() => void send(up.number, what)}>
+                  {t[what]}
+                </button>
+              ))}
+            </Sheet>
+          )}
         </main>
       )}
 
-      {up && <Sheet key={up.number} table={up} now={now} t={t} canTap={canTap} onTap={(what) => void send(up.number, what)} onClose={() => setOpened(null)} />}
-    </div>
+      <footer className="foot">
+        <p className="foot__me">
+          {me.name} · {t[me.role]}
+        </p>
+        <div className="foot__ways">
+          {me.canInvite.length > 0 && (
+            <a className="action action--quiet" href="/team">
+              {t.team}
+            </a>
+          )}
+          <button type="button" className="action action--quiet" onClick={() => void signOut()}>
+            {t.signOut}
+          </button>
+        </div>
+      </footer>
+    </StaffPage>
   )
+}
+
+export default function BoardPage() {
+  return <SignedIn page={Board} />
 }

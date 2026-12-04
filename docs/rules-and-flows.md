@@ -79,7 +79,7 @@ stateDiagram-v2
 5. The installer adds the cameras. The box finds the recorder or cameras on the network, the installer enters the stream login the owner gives them, and the box tests each stream (at least 1 frame per second).
 6. The box takes **one still snapshot per camera**. Claude proposes table outlines and numbers, the installer fixes them by dragging, and the owner confirms the map. Every table must be visible on at least one camera.
 7. The owner sets the service hours, the waiting threshold (default 5 min) and the clearing threshold (default 3 min).
-8. The owner or manager invites staff by phone number or email and assigns sections. Waiters add the web app to their phone and allow notifications.
+8. The owner or manager invites staff by phone number or email and assigns sections. The app makes a link, and whoever invites sends it (WhatsApp, Viber, SMS, email). The waiter opens it, writes their name, chooses a password and sees the board. Waiters add the web app to their phone and allow notifications.
 9. **Privacy checklist (blocking).** The owner confirms that (a) the Sallora sign is up at every entrance, (b) employees received written notice, and (c) no camera covers toilets or changing rooms. **Only then can the venue go live.**
 10. **Test run.** The installer sits at two tables. The board shows *Seated*, then *Waiting* after a 1-minute test threshold. A waiter's phone buzzes, the waiter taps *On my way*, and the test is done.
 11. **Go live.** The setup snapshots are deleted, unless the owner chooses to keep a blurred copy for redrawing zones later.
@@ -173,6 +173,12 @@ sequenceDiagram
 - **BR-21** Table events are kept for **13 months** (to compare with last year). After that, only monthly totals remain.
 - **BR-22** After cancellation all venue data is **deleted after 30 days**. The owner can export it (CSV) before then.
 - **BR-23** If the box or a camera is offline for **more than 2 minutes** during service hours, its tables show *Offline* and the owner and manager get one notification.
+
+**People and signing in**
+- **BR-24** People join only with an **invite link**, made for one email address or phone number and one role. It works **once, within 7 days**. Sallora invites the owner, the owner invites managers and waiters, and a manager invites waiters.
+- **BR-25** Everyone signs in with their own email address or phone number and a password of at least **8 characters** that isn't easy to guess. A phone stays signed in as long as it is used **at least once a month**. A tablet at the bar gets an account of its own, as a waiter.
+- **BR-26** Whoever forgets their password gets a **new link** from the owner or manager; the owner gets it from Sallora. After **5 wrong passwords in a row** the next try waits 1 minute, then longer each time, up to 15 minutes.
+- **BR-27** Whoever is removed from the team is signed out **at once, everywhere**. The links they made stop working, and their account is deleted, unless they work at another venue with Sallora.
 
 ---
 

@@ -15,6 +15,8 @@
 | Node.js | 24 LTS (`.nvmrc`); 22.12 or newer works | The version Vite 8 and better-sqlite3 13 need. |
 | Fonts | Manrope and JetBrains Mono, bundled with `@fontsource` | The brand-book fonts, served with the app, so visitors' browsers never call Google. That fits the privacy promise. |
 | Live updates | Server-Sent Events: the server sends the whole board again at every change | The board only has to listen, so this is enough. It is plain HTTP, it reconnects by itself, and a phone that was asleep is right again with the first message. |
+| Signing in | An email address or phone number and a password. The password is stored as a scrypt hash, which is built into Node.js. The phone gets a random key in a cookie that no script can read, and the database keeps only a hash of that key. | No extra package and no outside service, so nobody else learns who works where. Deleting one row signs a phone out at once, which a token that carries its own end date (JWT) can't do. |
+| Invite links | The app makes the link, and whoever invites sends it: WhatsApp, Viber, SMS or email | It costs nothing, and people open a link from somebody they know. |
 | Tests | Node's built-in test runner (through `tsx`) | No extra test framework. Business rules get tests named after them (BR-09, BR-06…). |
 | Lint | Oxlint (the Vite template's default) | Fast, and nothing to configure. |
 | No install scripts | `.npmrc` sets `ignore-scripts=true` | Every dependency ships ready-made binaries. Without this, npm tries to compile better-sqlite3 with C++ build tools when it installs from `package-lock.json`, and fails on most laptops. It is also safer, because install scripts are a common way for a compromised package to run code. **Only add packages that work without an install script.** |
@@ -35,10 +37,11 @@ flowchart LR
   api -. "setup, reports and questions only (BR-16)" .-> claude["Claude API"]
 ```
 
-- **Now (Weekend 2):** the front end is the landing page, the back end answers `GET /health`, and the database has the 23 tables of the [data model](data-model.md).
+- **Weekend 2:** the landing page, `GET /health`, and the [data model](data-model.md).
 - **New (December 2026):** the live table board at `/board`. `npm run demo` shows it with a practice café, where a pretend box knocks on the same door as a real one will (`POST /api/box/events`).
+- **New (December 2026):** signing in. Everybody sees only the tables of their own venue, the owner and the managers look after their team at `/team`, and `npm run invite:owner` opens a new venue.
 - **Being tested (December 2026):** the [camera test](../box/README.md) in `box/` watches a short video and says what each table did.
-- **Later:** the Sallora Box reads the live camera streams on the venue's mini PC and sends only table events. The back end gets sign-in, push alerts and the nightly report written by Claude (`claude-opus-5-5`).
+- **Later:** the Sallora Box reads the live camera streams on the venue's mini PC and sends only table events. The back end gets push alerts and the nightly report written by Claude (`claude-opus-5-5`).
 
 ## Ports in development
 
@@ -47,4 +50,13 @@ flowchart LR
 | Front end (Vite) | http://localhost:5173 | Vite picks the next free port if 5173 is taken |
 | Back end (Hono) | http://localhost:3000 (`/health`) | `API_PORT` in `backend/.env` (copy `backend/.env.example`) |
 
-In development, Vite forwards every `/api/…` call from the front end to the back end, so later screens can simply call `/api/...`.
+In development, Vite forwards every `/api/…` call from the front end to the back end, so the screens simply call `/api/...`. It reads `API_PORT` too, so a changed port works for both.
+
+## Before Sallora goes online
+
+Today both servers only listen on the computer where they run. Whoever changes that also has to:
+
+1. **Use https, and set `APP_URL`** in `backend/.env` to that address. Then the sign-in cookie never travels without encryption, and the links of `npm run invite:owner` start with it.
+2. **Serve everything from one address:** `/api/…` goes to the back end, and `/board`, `/team` and `/invite` open `index.html`. Live updates must pass through without being held back (no buffering of `/api/board/live`).
+3. **Limit how often one internet address can call `/api/sign-in` and `/api/invite/…`.** Checking a password takes half a second of work on purpose. Sallora itself only counts the tries per person (BR-26), because everybody in a café shares one address.
+4. **Back up `sallora.db`.**

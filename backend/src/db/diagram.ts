@@ -14,7 +14,7 @@ import * as schema from './schema.js'
 
 /** The five areas of docs/data-model.md, and where they sit in the picture. Every table must be in one. */
 const LAYOUT: GroupLayout[] = [
-  { title: 'Venue and people', column: 0, tables: ['venues', 'users', 'venue_members', 'invites', 'consents', 'access_windows'] },
+  { title: 'Venue and people', column: 0, tables: ['venues', 'users', 'venue_members', 'sessions', 'invites', 'consents', 'access_windows'] },
   { title: 'Devices and floor map', column: 1, tables: ['boxes', 'cameras', 'snapshots', 'zones', 'dining_tables', 'sections'] },
   {
     title: 'Service',

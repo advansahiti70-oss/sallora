@@ -1,4 +1,6 @@
+import type { Me } from '@sallora/backend/contract'
 import { useEffect, useState } from 'react'
+import { call } from '../call'
 import { LANGUAGES, messages, type Language } from './messages'
 
 const STORAGE_KEY = 'sallora.language'
@@ -21,21 +23,31 @@ function startingLanguage(): Language {
   return 'en'
 }
 
-export function useLanguage() {
-  const [language, setLanguage] = useState<Language>(startingLanguage)
+function remember(language: Language) {
+  try {
+    localStorage.setItem(STORAGE_KEY, language)
+  } catch {
+    // Not saved; the page still switches.
+  }
+}
+
+/** The language of the page. Somebody who is signed in has their own, and it comes along to every phone they use. */
+export function useLanguage(me?: Me) {
+  const [language, setLanguage] = useState<Language>(() => me?.language ?? startingLanguage())
   const t = messages[language]
 
   useEffect(() => {
     document.documentElement.lang = language
   }, [language])
 
+  useEffect(() => {
+    if (me) remember(me.language) // for the sign-in page, next time
+  }, [me])
+
   const chooseLanguage = (next: Language) => {
     setLanguage(next)
-    try {
-      localStorage.setItem(STORAGE_KEY, next)
-    } catch {
-      // Not saved; the page still switches.
-    }
+    remember(next)
+    if (me) void call('PATCH', '/api/me', { language: next }) // also for the alerts (BR-15); if it doesn't arrive, the page still switches
   }
 
   return { language, chooseLanguage, t }

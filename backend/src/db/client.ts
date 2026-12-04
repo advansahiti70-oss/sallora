@@ -1,8 +1,8 @@
 import Database from 'better-sqlite3'
 import { drizzle } from 'drizzle-orm/better-sqlite3'
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator'
-import { mkdirSync } from 'node:fs'
-import { dirname } from 'node:path'
+import { mkdirSync, readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
 import { config } from '../config.js'
 import * as schema from './schema.js'
 
@@ -20,6 +20,9 @@ export function openDatabase(file: string = config.databaseFile) {
 }
 
 export type Db = ReturnType<typeof openDatabase>['db']
+export type Transaction = Parameters<Parameters<Db['transaction']>[0]>[0]
+/** For functions that work inside a transaction and outside. */
+export type Queries = Pick<Db, 'select' | 'insert' | 'update' | 'delete'>
 
 /** Applies every migration in backend/drizzle/ that has not run yet. */
 export function migrateDatabase(db: Db) {
@@ -37,6 +40,15 @@ export function listTables(sqlite: Sqlite): string[] {
     .pluck()
     .all() as string[]
 }
+
+/** The names of all migrations in backend/drizzle/, the oldest first. */
+export function listMigrations(): string[] {
+  const journal = JSON.parse(readFileSync(resolve(config.migrationsFolder, 'meta/_journal.json'), 'utf8')) as { entries: { tag: string }[] }
+  return journal.entries.map((entry) => entry.tag)
+}
+
+/** False when the code expects tables that this database doesn't have yet. Then somebody has to run `npm run db:migrate`. */
+export const isUpToDate = (sqlite: Sqlite): boolean => countMigrations(sqlite) >= listMigrations().length
 
 /** How many migrations have been applied (0 before the first `npm run db:migrate`). */
 export function countMigrations(sqlite: Sqlite): number {

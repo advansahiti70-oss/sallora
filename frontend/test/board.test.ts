@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 import type { BoardTable } from '@sallora/backend/contract'
 import { byUrgency, clock, needsSomebody, sectionsOf, sentenceFor, tableName, tapsFor, wordFor } from '../src/board/logic.ts'
-import { LANGUAGES, messages } from '../src/i18n/messages.ts'
+import { fill, LANGUAGES, messages } from '../src/i18n/messages.ts'
 
 const NOW = Date.parse('2026-12-04T20:00:00Z')
 const table = (number: number, state: BoardTable['state'], secondsAgo = 0, more: Partial<BoardTable> = {}): BoardTable => ({
@@ -52,13 +52,16 @@ describe('the table board', () => {
   })
 })
 
-test('every language has every text, and nothing is left empty', () => {
+test('every language has every text, with the same words to fill in, and nothing is left empty', () => {
+  const gaps = (text: string) => (text.match(/\{\w+\}/g) ?? []).sort()
   for (const language of LANGUAGES) {
     for (const [key, text] of Object.entries(messages[language])) {
       assert.ok(text.trim(), `${language}.${key} is empty`)
-      for (const part of ['{n}', '{m}']) {
-        assert.equal(text.includes(part), messages.en[key as keyof typeof messages.en].includes(part), `${language}.${key}: ${part}`)
-      }
+      assert.deepEqual(gaps(text), gaps(messages.en[key as keyof typeof messages.en]), `${language}.${key}`)
     }
   }
+})
+
+test('the name of a venue is filled in as it is written', () => {
+  assert.equal(fill('Welcome to {venue}', { venue: 'Bar $& {name}' }), 'Welcome to Bar $& {name}')
 })

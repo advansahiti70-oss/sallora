@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./contract": "./src/board/contract.ts"
+    "./contract": "./src/contract.ts"
   },
   "scripts": {
     "dev": "tsx watch src/index.ts",
@@ -14,6 +14,7 @@
     "typecheck": "tsc --noEmit",
     "test": "tsx --test \"test/**/*.test.ts\"",
     "db:generate": "drizzle-kit generate",
+    "invite:owner": "tsx src/people/invite-owner.ts",
     "db:migrate": "tsx src/db/migrate.ts",
     "db:diagram": "tsx src/db/diagram.ts",
     "db:studio": "drizzle-kit studio"

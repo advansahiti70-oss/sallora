@@ -1,16 +1,19 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, type ComponentType } from 'react'
 import Landing from './landing/Landing'
 
-// Loaded only when somebody opens it, so the landing page stays small.
-const Board = lazy(() => import('./board/Board'))
+/** The pages for the people who work there. Each is loaded when somebody opens it, so the landing page stays small. */
+const staffPages: Record<string, ComponentType> = {
+  '/board': lazy(() => import('./board/Board')),
+  '/team': lazy(() => import('./people/Team')),
+  '/invite': lazy(() => import('./people/Invite')),
+}
 
-/** Two pages so far: the landing page, and the staff's live table board at /board. */
 export default function App() {
-  const path = window.location.pathname.replace(/\/+$/, '')
-  if (path !== '/board') return <Landing />
+  const StaffPage = staffPages[window.location.pathname.replace(/\/+$/, '')]
+  if (!StaffPage) return <Landing />
   return (
-    <Suspense fallback={null}>
-      <Board />
+    <Suspense fallback={<div className="staff" />}>
+      <StaffPage />
     </Suspense>
   )
 }

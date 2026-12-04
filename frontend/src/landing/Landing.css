@@ -7,8 +7,19 @@
 
 .topbar {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
+  gap: 12px;
   padding: 20px clamp(16px, 4vw, 40px) 0;
+}
+
+/* For the people who already have Sallora. Quiet: this page is for everybody else. */
+.topbar__sign-in {
+  padding: 12px 8px;
+  color: var(--pen);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-underline-offset: 4px;
 }
 
 /* Hero */

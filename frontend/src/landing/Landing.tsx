@@ -31,6 +31,9 @@ export default function Landing() {
   return (
     <div className="page">
       <header className="topbar">
+        <a className="topbar__sign-in" href="/board">
+          {t.signIn}
+        </a>
         <LanguageSwitcher value={language} label={t.languageLabel} onChange={chooseLanguage} />
       </header>
 

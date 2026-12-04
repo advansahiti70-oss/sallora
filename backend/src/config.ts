@@ -13,6 +13,8 @@ export const config = {
   port: Number(process.env.API_PORT ?? 3000),
   // localhost only: nothing outside this computer can reach the dev server, and Windows shows no firewall popup.
   host: process.env.API_HOST ?? 'localhost',
+  // Where people open Sallora. Invite links from `npm run invite:owner` start with it, and with https the sign-in cookie is never sent unencrypted.
+  appUrl: process.env.APP_URL ?? 'http://localhost:5173',
   databaseFile: resolve(backendRoot, process.env.DATABASE_FILE ?? 'data/sallora.db'),
   migrationsFolder: resolve(backendRoot, 'drizzle'),
 }

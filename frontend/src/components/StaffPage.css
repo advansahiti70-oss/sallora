@@ -1,0 +1,116 @@
+/*
+ * What all pages for the staff share: the top, notices, headings and buttons. They are Crema on Ink (index.css),
+ * made for a phone in one hand: big letters, big buttons.
+ */
+
+.staff {
+  --quiet: color-mix(in srgb, var(--pen) 72%, var(--paper));
+  --raised: color-mix(in srgb, var(--pen) 7%, var(--paper));
+  --edge: color-mix(in srgb, var(--pen) 30%, var(--paper));
+  display: flex;
+  flex-direction: column;
+  padding: max(14px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(28px, env(safe-area-inset-bottom))
+    max(16px, env(safe-area-inset-left));
+  line-height: 1.25;
+}
+
+.staff__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.staff__name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 20px;
+  min-width: 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.staff__logo {
+  width: 112px;
+  height: auto;
+  overflow: visible;
+}
+
+.staff__venue {
+  color: var(--quiet);
+  overflow-wrap: anywhere;
+}
+
+.staff__notice {
+  margin-top: 16px;
+}
+
+/* While there is nothing to show yet */
+.staff__nothing {
+  max-width: 32rem;
+  margin: 30vh auto 0;
+  color: var(--quiet);
+  text-align: center;
+  text-wrap: balance;
+}
+
+.staff__heading {
+  margin: 0 0 12px;
+  font-size: 1.0625rem;
+  font-weight: 800;
+}
+
+.notice {
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--pen);
+  color: var(--paper);
+  font-weight: 600;
+}
+
+/* Buttons, and links that look like one */
+
+.action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 52px;
+  padding: 0 14px;
+  border: 2px solid var(--pen);
+  border-radius: 12px;
+  background: var(--pen);
+  color: var(--paper);
+  font: 800 1rem/1.1 var(--font-sans);
+  text-align: center;
+  text-decoration: none;
+  -webkit-user-select: none;
+  user-select: none; /* a double tap must not mark the word */
+  cursor: pointer;
+}
+
+.action--quiet {
+  border-color: var(--edge);
+  background: transparent;
+  color: var(--pen);
+  font-weight: 600;
+}
+
+/* Saffron is the signal: one on each screen, and never on the table board, where it means "Needs clearing". */
+.action--signal {
+  border-color: var(--saffron);
+  background: var(--saffron);
+  color: var(--ink);
+}
+
+.action:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+@media (min-width: 760px) {
+  .staff {
+    padding-inline: max(24px, 2.5vw);
+  }
+}

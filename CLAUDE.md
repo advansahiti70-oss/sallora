@@ -4,15 +4,15 @@ Sallora turns a café or restaurant's existing CCTV cameras into a live table bo
 
 ## Rule zero: read `docs/` before you change anything
 
-1. `docs/rules-and-flows.md`: roles, flows and business rules (BR-01…BR-23). **This is the source of truth for product logic.** Cite rule IDs in code comments and tests (e.g. `// BR-07: seated after 60 s in zone`).
+1. `docs/rules-and-flows.md`: roles, flows and business rules (BR-01…BR-27). **This is the source of truth for product logic.** Cite rule IDs in code comments and tests (e.g. `// BR-07: seated after 60 s in zone`).
 2. `docs/brand-book.md`: colours, fonts, tone of voice. Use its CSS tokens (`frontend/src/styles/tokens.css`); never hard-code other colours.
 3. `docs/business.md`: who the customer is, pricing (€39 per venue per month), costs.
-4. `docs/stack.md`: the stack and why. `docs/data-model.md`: the 23 tables and how they link.
+4. `docs/stack.md`: the stack and why. `docs/data-model.md`: the 24 tables and how they link.
 
 ## Stack
 
-- **Front end:** React 19 + Vite 8 + TypeScript in `frontend/`. Two pages so far: the landing page (`/`) and the staff's live table board (`/board`).
-- **Back end:** Hono 4 on Node.js 24 + TypeScript in `backend/`. It answers `GET /health`, keeps every open board up to date with Server-Sent Events, takes the staff's taps, and has a door for the Sallora Box. What they say to each other is in `backend/src/board/contract.ts`, and the front end imports those types as `@sallora/backend/contract`.
+- **Front end:** React 19 + Vite 8 + TypeScript in `frontend/`. The landing page (`/`), and three pages for staff: the live table board (`/board`), the team (`/team`) and what an invite link opens (`/invite`).
+- **Back end:** Hono 4 on Node.js 24 + TypeScript in `backend/`. It answers `GET /health`, signs people in, keeps every open board up to date with Server-Sent Events, takes the staff's taps, and has a door for the Sallora Box. What they say to each other is in `backend/src/board/contract.ts` and `backend/src/people/contract.ts`, and the front end imports those types as `@sallora/backend/contract`.
 - **Database:** SQLite, one file at `backend/data/sallora.db` (git-ignored), through Drizzle ORM + better-sqlite3. Models in `backend/src/db/schema.ts`, migrations in `backend/drizzle/`.
 - **Sallora Box:** Python in `box/`, so far only the camera test (read `box/README.md`). Camera model: RF-DETR Nano (Apache 2.0) through ONNX Runtime. Don't switch to Ultralytics YOLO: without a paid licence, a closed product may not use it.
 - **One npm workspace:** run every command from the repository root. Node 24 (`.nvmrc`), at least 22.12.
@@ -24,10 +24,12 @@ Sallora turns a café or restaurant's existing CCTV cameras into a live table bo
 CLAUDE.md · README.md · package.json (workspaces + scripts) · .npmrc · .nvmrc
 docs/        product docs (read first), brand files, stack.md, data-model.md (+ .svg, .dbml), hand-in/
 frontend/    React + Vite
-  src/App.tsx                 picks the page: / or /board
+  src/App.tsx                 picks the page: /, /board, /team or /invite
   src/landing/                the landing page
   src/board/                  the live table board: Board.tsx (screen), useBoard.ts (live data), logic.ts (tested)
-  src/components/             Logo, LanguageSwitcher
+  src/people/                 SignedIn.tsx (the gate of /board and /team), SignIn.tsx, Invite.tsx, Team.tsx, logic.ts (tested)
+  src/components/             Logo, LanguageSwitcher, and for the staff's pages: StaffPage (their frame), Sheet, Field
+  src/call.ts                 every question to the back end goes through here
   src/i18n/messages.ts        every user-facing string in sq, mk, en
   src/styles/tokens.css       brand tokens (copied from the brand book)
   public/                     favicon (the Sallora mark)
@@ -35,10 +37,16 @@ backend/     Hono + Drizzle + SQLite
   src/index.ts                starts the server (API_PORT, default 3000)
   src/app.ts                  builds the app; tests call it without a server
   src/routes/health.ts        GET /health
+  src/routes/sign-in.ts       POST /api/sign-in and /api/sign-out · GET and PATCH /api/me · POST /api/invite/open and /accept
+  src/routes/team.ts          /api/team: the people and the invite links of a venue
   src/routes/board.ts         GET /api/board · GET /api/board/live · POST /api/tables/:number/taps
   src/routes/box.ts           POST /api/box/events, with the box's own key
   src/board/contract.ts       the types the board, the box and the server share
   src/board/changes.ts        everything that can change a table: news from the box, and taps
+  src/people/                 signing in (BR-24 to BR-27): accounts, passwords, sessions, invite links, the team
+  src/people/roles.ts         who may do what: the roles table as code
+  src/people/signed-in.ts     the cookie, and the lock for a route: onlySignedIn
+  src/people/invite-owner.ts  npm run invite:owner
   src/db/schema.ts            THE data model
   src/db/client.ts            opens SQLite (foreign keys on, WAL)
   src/db/migrate.ts           npm run db:migrate
@@ -62,7 +70,8 @@ box/         the Sallora Box in Python: so far only the camera test
 | `npm install` | Installs the front end and back end |
 | `npm run db:migrate` | Creates or updates `backend/data/sallora.db` and lists its tables |
 | `npm run dev` | Front end on http://localhost:5173, back end on http://localhost:3000/health |
-| `npm run demo` | The same, with a practice café: open http://localhost:5173/board |
+| `npm run demo` | The same, with a practice café: open http://localhost:5173/board and sign in as one of the people in the terminal |
+| `npm run invite:owner "Kafe Rrapi" Prishtina XK 044123456` | Opens a venue in `sallora.db`, or finds it, and prints the invite link for its owner |
 | `npm test` | Back-end and front-end tests |
 | `npm run typecheck` · `npm run lint` · `npm run build` | Run before saying a change is done |
 | `npm run db:generate -- --name what-changed` | After editing `schema.ts`: writes the next migration |
@@ -74,9 +83,11 @@ box/         the Sallora Box in Python: so far only the camera test
 ## Working rules
 
 - **Data model:** change it only in `backend/src/db/schema.ts`, then `db:generate`, `db:migrate` and `db:diagram`, and update `docs/data-model.md`. Never edit an applied migration.
-- **Front end:** brand tokens only; the Saffron arc is the only animation; every string goes in `src/i18n/messages.ts` in all three languages.
+- **Front end:** brand tokens only; the Saffron arc is the only animation; every string goes in `src/i18n/messages.ts` in all three languages, also the names of the months, because Chrome can't write dates in Albanian or Macedonian.
 - **Board:** status colours only there, on Ink, always with a word and a timer. A button that acts at once must not move under a finger (`useHoldsStill`). When the data may be old, say so and switch the buttons off.
-- **No sign-in yet:** anyone who can reach the server can see the board and tap on it. It only listens on this computer. Don't put it online before sign-in exists.
+- **Signing in:** every new route under `/api` starts with `onlySignedIn` (a test fails for a door that stands open), asks `people/roles.ts` what this person may do, and takes the venue from `c.get('me')`, never from the request. The gate in the front end is only for comfort.
+- **Who is signed in stays out of the data:** never store who tapped, or when somebody was here (BR-06).
+- **Not online yet:** both servers only listen on this computer. Before that changes, read "Before Sallora goes online" in `docs/stack.md`.
 - **Back end:** new endpoints go under `/api/...` (Vite forwards `/api` in development). Keep `app.ts` free of server start-up so tests can call it. Settings go in `backend/.env` (see `.env.example`).
 - **Box:** never commit a video or a picture with people in it: this repository is public. Anything the box saves hides everything except the tables, and must not rely on the model finding every person.
 - **Done means:** `npm test`, `npm run typecheck` and `npm run lint` pass, and the box tests if you touched `box/`.

@@ -1,12 +1,12 @@
 # Sallora: the data model (v1)
 
-[![The Sallora data model: 23 tables in 5 groups, with the links between them](data-model.svg)](data-model.svg)
+[![The Sallora data model: 24 tables in 5 groups, with the links between them](data-model.svg)](data-model.svg)
 
 *Click the picture to open it full size.*
 
 - **Source of truth:** [`backend/src/db/schema.ts`](../backend/src/db/schema.ts). Every table and rule is there, with the rule IDs in comments.
 - **The picture** ([`data-model.svg`](data-model.svg)) and **the DBML** ([`data-model.dbml`](data-model.dbml)) are drawn from that file by `npm run db:diagram`, so they always match the code. To see the model on [dbdiagram.io](https://dbdiagram.io), paste the DBML into its editor and arrange the tables however you like.
-- **First migration:** [`backend/drizzle/0000_initial.sql`](../backend/drizzle/0000_initial.sql) creates all 23 tables in `backend/data/sallora.db` when you run `npm run db:migrate`.
+- **Migrations:** [`0000_initial.sql`](../backend/drizzle/0000_initial.sql) creates the first 23 tables, and [`0001_sessions.sql`](../backend/drizzle/0001_sessions.sql) adds the one for signing in. `npm run db:migrate` applies whatever is missing to `backend/data/sallora.db`.
 
 ## What Sallora never stores (privacy by design)
 
@@ -14,18 +14,20 @@
 - **No guests and no faces** (BR-02). Guests are never rows anywhere. `table_events.people_count` is a number, not people.
 - **No camera stream addresses or passwords in the cloud.** They stay on the Sallora Box in the venue.
 - **No "who answered"** on alerts or taps (BR-06), so no report can rank waiters.
-- **No secrets in plain text.** Invite links and box keys are stored only as hashes.
+- **No "who worked when"** (BR-06). A signed-in phone only has a date when its sign-in ends, and that date moves at most once a month. Nothing says when somebody opened the board.
+- **No secrets in plain text.** Passwords, invite links, box keys and the keys of signed-in phones are stored only as hashes.
 
-## The 23 tables
+## The 24 tables
 
 ### 1. Venue and people
 
 | Table | What it stores | Rules |
 |---|---|---|
 | `venues` | One café or restaurant: name, city, country (XK or MK), time zone, setup or live, waiting threshold (default 5 min) and clearing threshold (default 3 min) | BR-05, BR-09, BR-10, BR-17 |
-| `users` | A person who signs in, staff only: name, email or phone, password hash, language (sq, mk, en) | BR-02, BR-15 |
-| `venue_members` | A user's role at a venue (owner, manager, waiter, installer, support) and their opt-ins for escalations and reports | Roles, Flow 2.5, Flow 3.4 |
-| `invites` | Invite links sent by email or phone, with role and expiry | Flow 1.1, 1.8 |
+| `users` | A person who signs in, staff only: name, email or phone, password hash, language (sq, mk, en). Deleted when they leave their last venue. | BR-02, BR-15, BR-25, BR-27 |
+| `venue_members` | A user's role at a venue (owner, manager, waiter, installer, support) and their opt-ins for escalations and reports | Roles, BR-24, BR-27, Flow 2.5, Flow 3.4 |
+| `sessions` | A phone, tablet or computer where somebody is signed in, for one person at one venue: a hash of its key, and when the sign-in ends | BR-06, BR-25, BR-27 |
+| `invites` | Links that work once within 7 days, for one email address or phone number and one role: to join the team, or to choose a new password. Deleted once the 7 days are over. | BR-24, BR-26, Flow 1.1, 1.8 |
 | `consents` | The terms, the data-processing agreement and the **privacy checklist**, with version, who and when. No venue goes live without the checklist. | BR-05, Flow 1.2, 1.9 |
 | `access_windows` | The installer's setup window (at most 72 h) and the support pass (at most 24 h) | Flow 1.3, Roles |
 
@@ -69,11 +71,11 @@
 ## How the tables link
 
 - **Everything belongs to a venue.** 17 tables carry a `venue_id`. Deleting a venue (30 days after it cancels, BR-22) deletes their rows too, with two exceptions where only the link is cleared: `boxes`, because the box is our hardware on loan, and `invoices`, which accounting law requires us to keep (`billed_to` keeps the business name).
-- **People:** `users` and `venues` meet in `venue_members`, one role per person per venue.
+- **People:** `users` and `venues` meet in `venue_members`, one role per person per venue. A session belongs to that membership and not to the user, so removing somebody from a team signs them out of that venue on every phone.
 - **Floor map:** a box reads cameras. A camera has snapshots and zones. A dining table has a zone on 1 or 2 cameras and belongs to at most one section.
 - **Service:** `table_events` and `alerts` belong to a dining table. An outage points at a box or a camera. A shift has a manager on duty and assignments (user → section).
 - **One to one:** a venue has exactly one subscription.
-- **Links that can go empty** (`set null`): when a user, box or section is removed, the history stays and only the link is cleared, e.g. `invites.invited_by`, `cameras.box_id`.
+- **Links that can go empty** (`set null`): when a user, box or section is removed, the history stays and only the link is cleared, e.g. `consents.user_id`, `cameras.box_id`.
 
 ## Conventions
 

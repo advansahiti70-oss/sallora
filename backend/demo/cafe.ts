@@ -1,6 +1,19 @@
 import type { Db } from '../src/db/client.js'
-import { boxes, diningTables, sections, venues } from '../src/db/schema.js'
+import { boxes, diningTables, LANGUAGES, sections, users, venueMembers, venues } from '../src/db/schema.js'
+import { hashPassword } from '../src/people/password.js'
 import { hashToken } from '../src/tokens.js'
+
+/** Who works here. None of it is secret: the café isn't real, and its database only exists on your computer. */
+export const PEOPLE = [
+  { role: 'waiter', name: 'Ana', email: 'waiter@example.com' },
+  { role: 'manager', name: 'Dritan', email: 'manager@example.com' },
+  { role: 'owner', name: 'Vjosa', email: 'owner@example.com' },
+] as const
+export const PASSWORD = 'macchiato'
+
+/** They speak the language of this computer, so the board opens in the one you read. */
+const computer = new Intl.Locale(Intl.DateTimeFormat().resolvedOptions().locale).language
+const language = LANGUAGES.find((known) => known === computer) ?? 'en'
 
 type Now = { number: number; state?: 'seated' | 'waiting' | 'needs_clearing'; ago: number; markedAs?: 'reserved' }
 
@@ -27,13 +40,20 @@ const TERRACE: Now[] = [
 ]
 
 /** Clears the practice database and opens the café anew. */
-export function openCafe(db: Db, boxKey: string): void {
+export async function openCafe(db: Db, boxKey: string): Promise<void> {
   db.delete(venues).run() // everything in it goes with it
   db.delete(boxes).run()
+  db.delete(users).run()
 
   const now = Date.now()
   const venue = db.insert(venues).values({ name: 'Kafe Demo', city: 'Prishtina', country: 'XK' }).returning().get()
   db.insert(boxes).values({ venueId: venue.id, serial: 'DEMO-1', tokenHash: hashToken(boxKey), lastSeenAt: new Date(now) }).run()
+
+  const passwordHash = await hashPassword(PASSWORD)
+  for (const { role, name, email } of PEOPLE) {
+    const user = db.insert(users).values({ name, email, passwordHash, language }).returning().get()
+    db.insert(venueMembers).values({ venueId: venue.id, userId: user.id, role }).run()
+  }
 
   for (const [name, tables] of [['Salla', HALL] as const, ['Tarraca', TERRACE] as const]) {
     const section = db.insert(sections).values({ venueId: venue.id, name }).returning().get()

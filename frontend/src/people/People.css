@@ -1,0 +1,173 @@
+/* Signing in, invite links and the team: one narrow column, the same on a phone and on a computer. */
+
+.form {
+  display: grid;
+  gap: 18px;
+}
+
+.complaint {
+  display: contents; /* takes no room while there is nothing to say */
+}
+
+.form__choice {
+  display: grid;
+  gap: 10px;
+}
+
+.form__choice .field__label {
+  margin: 0;
+}
+
+/* Signing in, and opening a link */
+
+.door {
+  width: min(100%, 400px);
+  margin: clamp(32px, 10vh, 104px) auto 0;
+}
+
+.door__title {
+  margin: 0 0 20px;
+  overflow-wrap: anywhere;
+  font-size: 1.75rem;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+.door__text {
+  margin: -6px 0 24px;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+
+.door__help {
+  margin: 24px 0 0;
+  color: var(--quiet);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+/* The team */
+
+.team {
+  display: grid;
+  gap: 32px;
+  width: min(100%, 480px);
+  margin: 28px auto 0;
+}
+
+.team__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.team__title {
+  margin: 0;
+  font-size: 1.75rem;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+
+.roles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.roles legend {
+  margin-bottom: 8px;
+}
+
+.roles__option {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1.5px solid var(--edge);
+  border-radius: 999px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.roles__option:has(:checked) {
+  border-color: var(--pen);
+  background: var(--pen);
+  color: var(--paper);
+}
+
+.roles__option:has(:focus-visible) {
+  outline: 3px solid var(--pen);
+  outline-offset: 3px;
+}
+
+.people {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.person {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  min-height: 64px;
+  align-content: center;
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--raised);
+  color: var(--pen);
+  font: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+/* The ones you can open have an arrow. */
+button.person {
+  grid-template-columns: 1fr auto;
+  cursor: pointer;
+}
+
+button.person::after {
+  grid-area: 1 / 2 / span 2;
+  align-self: center;
+  width: 9px;
+  height: 9px;
+  margin-inline-start: 16px;
+  border: solid var(--quiet);
+  border-width: 2.5px 2.5px 0 0;
+  content: '';
+  transform: rotate(45deg);
+}
+
+.person__name {
+  font-weight: 600;
+}
+
+.person__more {
+  color: var(--quiet);
+  font-size: 0.9375rem;
+}
+
+/* The link itself: one tap selects all of it */
+.link {
+  margin: 0 0 8px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--paper);
+  font: 500 0.8125rem/1.5 var(--font-mono);
+  font-variant-ligatures: none;
+  overflow-wrap: anywhere;
+  user-select: all;
+}

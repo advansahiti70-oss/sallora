@@ -1,25 +1,12 @@
 /*
- * The live table board: Crema on Ink. Status colours always sit on Ink, always with a word and a timer (brand book).
- * Made for a phone in one hand: big numbers, big buttons, and what needs somebody comes first.
+ * The live table board. Status colours always sit on Ink, always with a word and a timer (brand book).
+ * What needs somebody comes first. The colours, headings and buttons are in components/StaffPage.css.
  */
 
-html:has(.board),
 .board {
-  --pen: var(--crema);
-  --paper: var(--ink);
-}
-
-.board {
-  --quiet: color-mix(in srgb, var(--pen) 72%, var(--paper));
-  --raised: color-mix(in srgb, var(--pen) 7%, var(--paper));
-  --edge: color-mix(in srgb, var(--pen) 30%, var(--paper));
-  min-height: 100vh;
-  min-height: 100svh;
-  padding: max(14px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(28px, env(safe-area-inset-bottom))
-    max(16px, env(safe-area-inset-left));
-  background: var(--paper);
-  color: var(--pen);
-  line-height: 1.25;
+  display: grid;
+  gap: 24px;
+  margin: 18px 0 40px;
 }
 
 .board [data-state] {
@@ -39,63 +26,6 @@ html:has(.board),
 }
 .board [data-state='offline'] {
   --status: var(--status-offline);
-}
-
-/* Top */
-
-.board__top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.board__title {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 20px;
-  min-width: 0;
-  margin: 0;
-  font-size: 1rem;
-  font-weight: 600;
-}
-
-.board__logo {
-  width: 112px;
-  height: auto;
-  overflow: visible;
-}
-
-.board__venue {
-  color: var(--quiet);
-}
-
-.board__notice {
-  margin: 16px 0 0;
-  padding: 12px 16px;
-  border-radius: 12px;
-  background: var(--pen);
-  color: var(--paper);
-  font-weight: 600;
-}
-
-.board__nothing {
-  margin: 30vh 0 0;
-  color: var(--quiet);
-  text-align: center;
-}
-
-.board__heading {
-  margin: 0 0 12px;
-  font-size: 1.0625rem;
-  font-weight: 800;
-}
-
-.board__main {
-  display: grid;
-  gap: 24px;
-  margin-top: 18px;
 }
 
 /* Without a connection everything fades, so nobody trusts an old board. */
@@ -180,29 +110,6 @@ html:has(.board),
   font: 500 1.125rem/1.1 var(--font-mono);
 }
 
-.action {
-  min-height: 52px;
-  padding: 0 14px;
-  border: 2px solid var(--pen);
-  border-radius: 12px;
-  background: var(--pen);
-  color: var(--paper);
-  font: 800 1rem/1.1 var(--font-sans);
-  cursor: pointer;
-}
-
-.action--quiet {
-  border-color: var(--edge);
-  background: transparent;
-  color: var(--pen);
-  font-weight: 600;
-}
-
-.action:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
 /* All tables */
 
 .tables__grid {
@@ -266,54 +173,47 @@ button.tile {
 
 /* A table up close */
 
-.sheet {
-  width: min(100%, 440px);
-  max-width: none;
-  margin: auto auto 0;
-  padding: 0;
-  border: 0;
-  border-radius: 20px 20px 0 0;
-  background: linear-gradient(var(--status) 0 8px, color-mix(in srgb, var(--pen) 9%, var(--paper)) 8px);
-  color: var(--pen);
-}
-
-.sheet::backdrop {
-  background: color-mix(in srgb, var(--ink) 70%, transparent);
-}
-
-.sheet__body {
-  padding: 28px 20px max(20px, env(safe-area-inset-bottom));
-}
-
-.sheet__title {
-  margin: 0;
-  font-size: 1.375rem;
-  font-weight: 800;
-}
-
 .sheet__number {
   margin-right: 8px;
   font-family: var(--font-mono);
 }
 
 .sheet__timer {
-  margin: 6px 0 20px;
+  margin: -4px 0 10px;
   font: 700 2.75rem/1 var(--font-mono);
 }
 
-.sheet__actions {
-  display: grid;
+/* Who is signed in. Far away from the tables, so nobody signs out by accident. */
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  margin-top: auto;
+  padding-top: 16px;
+  border-top: 1.5px solid var(--raised);
+}
+
+.foot__me {
+  flex: 1 1 auto;
+  margin: 0;
+  color: var(--quiet);
+}
+
+.foot__ways {
+  display: flex;
   gap: 10px;
+}
+
+.foot .action {
+  min-height: 44px;
 }
 
 /* A tablet at the bar, or a computer: what needs somebody stays in sight on the left */
 
 @media (min-width: 760px) {
   .board {
-    padding-inline: max(24px, 2.5vw);
-  }
-
-  .board__main {
     grid-template-columns: minmax(320px, 2fr) minmax(0, 5fr);
     gap: 24px 32px;
   }
@@ -332,10 +232,5 @@ button.tile {
   .tables__grid {
     grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
     gap: 12px;
-  }
-
-  .sheet {
-    margin: auto;
-    border-radius: 20px;
   }
 }

@@ -3,12 +3,11 @@
  * Each change is also stored in table_events, the history the reports are made from.
  */
 import { and, eq, isNull } from 'drizzle-orm'
-import type { Db } from '../db/client.js'
+import type { Db, Transaction } from '../db/client.js'
 import { diningTables, tableEvents } from '../db/schema.js'
 import type { BoxEvent, TableState, Tap } from './contract.js'
 
 type Table = typeof diningTables.$inferSelect
-type Transaction = Parameters<Parameters<Db['transaction']>[0]>[0]
 type Happening = { kind: 'visit' } | { kind: 'state'; state: TableState }
 
 /** The shortest waiting threshold is 2 minutes (BR-09), so nobody can be waiting this soon after a visit. */
