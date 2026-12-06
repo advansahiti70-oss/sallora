@@ -176,7 +176,7 @@ Table table_events {
   kind text [not null, note: 'state | visit']
   state text [note: 'free | seated | waiting | needs_clearing | offline']
   people_count integer
-  source text [not null, note: 'box | tap']
+  source text [not null, note: 'box | tap | clock']
   occurred_at timestamp [not null]
 }
 

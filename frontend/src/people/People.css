@@ -48,7 +48,13 @@
   line-height: 1.5;
 }
 
-/* The team */
+.door__link {
+  color: var(--pen);
+  font-weight: 600;
+  text-underline-offset: 4px;
+}
+
+/* The team, and the settings */
 
 .team {
   display: grid;

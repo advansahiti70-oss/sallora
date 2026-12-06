@@ -1,10 +1,10 @@
 import { eq } from 'drizzle-orm'
 import assert from 'node:assert/strict'
 import { afterEach, before, beforeEach, describe, mock, test } from 'node:test'
-import { createApp } from '../src/app.js'
+import { createApp, OPEN_DOORS } from '../src/app.js'
 import type { Board } from '../src/board/contract.js'
 import { migrateDatabase, openDatabase, type Db, type Sqlite } from '../src/db/client.js'
-import { accessWindows, boxes, diningTables, invites, sessions, tableEvents, users, venueMembers, venues } from '../src/db/schema.js'
+import { accessWindows, alerts, boxes, diningTables, invites, sessions, tableEvents, users, venueMembers, venues } from '../src/db/schema.js'
 import { contactText, readContact } from '../src/people/contact.js'
 import type { Invitation, Me, NewLink, Refusal, Role, Team } from '../src/people/contract.js'
 import { createGuessLimit } from '../src/people/guesses.js'
@@ -65,6 +65,12 @@ const keepsCookie = (res: Response): Who => ({ cookie: res.headers.get('Set-Cook
 const signIn = (contact: string, password = PASSWORD, more = {}) => post('/api/sign-in', { contact, password, ...more })
 const isSignedIn = async (who: Who) => (await read<Me | null>(get('/api/me', who))) !== null
 const errorOf = async (res: Response | Promise<Response>) => (await read<Refusal>(res)).error
+/** A refusal, without the sentence for people who read the API: that one only has to be there. */
+async function refusalOf(res: Response | Promise<Response>): Promise<Refusal> {
+  const { message, ...refusal } = await read<Refusal & { message: string }>(res)
+  assert.ok(typeof message === 'string' && message.length > 10, 'every refusal says in words what is wrong')
+  return refusal as Refusal
+}
 
 const invite = async (by: Who, contact: string, role: Role) => (await read<{ link: NewLink }>(post('/api/team/links', { contact, role }, by))).link.token
 const accept = (token: string, more = {}) => post('/api/invite/accept', { token, name: 'Besa', password: 'five espressos', language: 'mk', ...more })
@@ -148,7 +154,7 @@ describe('signing in', () => {
   test('with a phone number and a password, the phone gets a cookie that no script and no other website can use', async () => {
     const res = await signIn('044 123 456')
     assert.equal(res.status, 200)
-    assert.deepEqual(await res.json(), { name: 'Ana', role: 'waiter', venue: 'Kafe Rrapi', language: 'sq', canTap: true, canInvite: [] } satisfies Me)
+    assert.deepEqual(await res.json(), { name: 'Ana', role: 'waiter', venue: 'Kafe Rrapi', language: 'sq', canTap: true, canInvite: [], canChangeSettings: false } satisfies Me)
     assert.match(res.headers.get('Set-Cookie') ?? '', /^sallora_session=[\da-f]{48}; Max-Age=\d+; Path=\/; HttpOnly; SameSite=Strict$/)
     assert.equal(await isSignedIn(keepsCookie(res)), true)
     assert.equal((await get('/api/board', keepsCookie(res))).status, 200)
@@ -168,7 +174,7 @@ describe('signing in', () => {
   test('gives the same answer for a wrong password and for somebody who has no account', async () => {
     for (const res of [await signIn('044 123 456', 'wrong password'), await signIn('044 999 999'), await signIn('nobody@example.com')]) {
       assert.equal(res.status, 401)
-      assert.deepEqual(await res.json(), { error: 'wrong' })
+      assert.deepEqual(await refusalOf(res), { error: 'wrong' })
       assert.equal(res.headers.get('Set-Cookie'), null)
     }
     assert.equal(await errorOf(signIn('Ana')), 'bad_contact')
@@ -179,7 +185,7 @@ describe('signing in', () => {
     assert.deepEqual(answers.map((res) => res.status).sort(), [401, 401, 401, 401, 401, 429, 429, 429])
     const res = await signIn('044 123 456')
     assert.equal(res.status, 429)
-    assert.deepEqual(await res.json(), { error: 'wait', minutes: 1 })
+    assert.deepEqual(await refusalOf(res), { error: 'wait', minutes: 1 })
     later(MINUTE)
     assert.equal((await signIn('044 123 456')).status, 200)
     assert.equal((await signIn('044 123 456', 'wrong password')).status, 401, 'and then the counting starts anew')
@@ -218,8 +224,12 @@ describe('signing in', () => {
     assert.deepEqual(db.select().from(sessions).all(), before, '20 working days leave no trace')
     assert.deepEqual(Object.keys(before[0] ?? {}), ['id', 'memberId', 'tokenHash', 'expiresAt'])
     const events = db.select().from(tableEvents).all()
-    assert.equal(events.length, 20)
+    assert.equal(events.filter((e) => e.source === 'tap' && e.kind === 'visit').length, 20)
     assert.deepEqual(Object.keys(events[0] ?? {}).sort(), ['id', 'kind', 'occurredAt', 'peopleCount', 'source', 'state', 'tableId', 'venueId'])
+    // Every day the table waited (BR-09), and a tap answered the alert: how, and how fast, but never by whom.
+    const answered = db.select().from(alerts).all()
+    assert.deepEqual([answered.length, answered.every((a) => a.resolution === 'tap')], [20, true])
+    assert.deepEqual(Object.keys(answered[0] ?? {}).sort(), ['escalatedAt', 'id', 'kind', 'openedAt', 'resolution', 'resolvedAt', 'tableId', 'venueId'])
   })
 
   test('signing out ends it on the server too, so a copied cookie is worth nothing', async () => {
@@ -243,7 +253,7 @@ describe('signing in', () => {
     addJob(db, lipa.id, 'manager', ana!.id)
     const question = await signIn('044 123 456')
     assert.equal(question.status, 409)
-    assert.deepEqual(await question.json(), {
+    assert.deepEqual(await refusalOf(question), {
       error: 'which_venue',
       venues: [
         { id: rrapi.id, name: 'Kafe Rrapi' },
@@ -272,7 +282,8 @@ describe('signing in', () => {
 
 describe('who may do what (the roles table)', () => {
   test('every door of the API is closed until somebody signs in, except the ones where people and boxes say who they are', async () => {
-    const open = ['POST /api/sign-in', 'POST /api/sign-out', 'GET /api/me', 'POST /api/invite/open', 'POST /api/invite/accept', 'POST /api/box/events']
+    const open = ['POST /api/sign-up', 'POST /api/sign-in', 'POST /api/sign-out', 'GET /api/me', 'POST /api/invite/open', 'POST /api/invite/accept', 'POST /api/box/events']
+    assert.deepEqual([...OPEN_DOORS].sort(), [...open].sort(), 'opening a door to everybody is a decision, made in this test too')
     const doors = new Set(app.routes.filter(({ method }) => method !== 'ALL').map(({ method, path }) => `${method} ${path}`))
     for (const door of open) assert.ok(doors.has(door), door)
     let closed = 0
@@ -281,9 +292,11 @@ describe('who may do what (the roles table)', () => {
       if (!path.startsWith('/api/') || open.includes(door)) continue
       const res = await request(method, path.replace(/:\w+(\{.*?\})?/g, '4'), method === 'GET' ? undefined : {})
       assert.equal(res.status, 401, door)
+      assert.deepEqual(await refusalOf(res), { error: 'signed_out' }, door)
       closed++
     }
-    assert.ok(closed >= 8, `${closed} closed doors`)
+    assert.ok(closed >= 10, `${closed} closed doors`)
+    assert.equal((await get('/api/a-door-nobody-has-made-yet')).status, 401, 'also one that comes tomorrow')
   })
 
   test('a form on another website can do nothing in the name of somebody who is signed in', async () => {
@@ -394,7 +407,7 @@ describe('invite links (BR-24)', () => {
 
     const res = await accept(token, { name: '  Besa  ' })
     const besa = keepsCookie(res)
-    assert.deepEqual(await res.json(), { name: 'Besa', role: 'waiter', venue: 'Kafe Rrapi', language: 'mk', canTap: true, canInvite: [] } satisfies Me)
+    assert.deepEqual(await res.json(), { name: 'Besa', role: 'waiter', venue: 'Kafe Rrapi', language: 'mk', canTap: true, canInvite: [], canChangeSettings: false } satisfies Me)
     assert.equal((await get('/api/board', besa)).status, 200)
     assert.equal((await signIn('044 777 777', 'five espressos')).status, 200, 'from then on the number and the password are enough')
   })
@@ -436,7 +449,7 @@ describe('invite links (BR-24)', () => {
     const token = await invite(vjosa, '044 777 777', 'manager')
     const [link] = (await read<Team>(get('/api/team', vjosa))).links
     assert.deepEqual((await read<Team>(get('/api/team', dritan))).links, [])
-    await remove(`/api/team/links/${link!.id}`, dritan)
+    assert.equal(await errorOf(remove(`/api/team/links/${link!.id}`, dritan)), 'link_over')
     assert.equal(await errorOf(post('/api/team/links', { contact: '044 777 777', role: 'waiter' }, dritan)), 'already_in_team')
     assert.equal((await post('/api/invite/open', { token })).status, 200)
   })
@@ -444,7 +457,8 @@ describe('invite links (BR-24)', () => {
   test('nobody can cancel a link of another venue', async () => {
     const token = await invite(addPerson(db, lipa.id, 'owner', { name: 'Goran' }), '070 777 777', 'waiter')
     const [link] = db.select().from(invites).all()
-    await remove(`/api/team/links/${link!.id}`, vjosa)
+    const res = await remove(`/api/team/links/${link!.id}`, vjosa)
+    assert.deepEqual([res.status, await errorOf(res)], [404, 'link_over'])
     assert.equal((await post('/api/invite/open', { token })).status, 200)
   })
 
@@ -504,7 +518,7 @@ describe('a forgotten password (BR-26)', () => {
     const dritan = addPerson(db, rrapi.id, 'manager', { name: 'Dritan' })
     const arta = addPerson(db, rrapi.id, 'manager', { name: 'Arta' })
     const goran = addPerson(db, lipa.id, 'waiter', { name: 'Goran' })
-    const tries = [[besa, 201], [vjosa, 403], [arta, 403], [dritan, 403], [goran, 403]] as const // Goran works at another venue
+    const tries = [[besa, 201], [vjosa, 403], [arta, 403], [dritan, 403], [goran, 404]] as const // Goran works at another venue
     for (const [person, status] of tries) {
       assert.equal((await post(`/api/team/people/${person.memberId}/links`, {}, dritan)).status, status, person.name)
     }
@@ -554,7 +568,7 @@ describe('leaving the team (BR-27)', () => {
     const team = await read<Team>(remove(`/api/team/people/${besa.memberId}`, dritan))
     assert.deepEqual(team.people.map(({ name }) => name), ['Vjosa', 'Dritan'])
     assert.ok(!JSON.stringify([db.select().from(users).all(), db.select().from(invites).all()]).includes('+38344777777'))
-    assert.equal((await remove(`/api/team/people/${besa.memberId}`, dritan)).status, 200, 'also when a colleague was faster')
+    assert.equal(await errorOf(remove(`/api/team/people/${besa.memberId}`, dritan)), 'not_in_team', 'when a colleague was faster')
     assert.equal((await post('/api/team/links', { contact: '044 777 777', role: 'waiter' }, dritan)).status, 201, 'and they can come back')
   })
 
@@ -583,7 +597,7 @@ describe('leaving the team (BR-27)', () => {
       [dritan, besa.memberId, 200],
     ]
     for (const [who, memberId, status] of tries) assert.equal((await remove(`/api/team/people/${memberId}`, who)).status, status)
-    await remove(`/api/team/people/${goran.memberId}`, vjosa)
+    assert.equal((await remove(`/api/team/people/${goran.memberId}`, vjosa)).status, 404, 'not in this team')
     assert.equal(await isSignedIn(goran), true, 'people at another venue are out of reach')
   })
 

@@ -15,6 +15,13 @@
       "when": 1796343220027,
       "tag": "0001_sessions",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1796519455300,
+      "tag": "0002_clock_events",
+      "breakpoints": true
     }
   ]
 }

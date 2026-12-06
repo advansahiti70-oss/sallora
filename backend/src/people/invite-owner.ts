@@ -10,6 +10,7 @@ import { COUNTRIES, venueMembers, venues } from '../db/schema.js'
 import { findAccount } from './accounts.js'
 import { readContact } from './contact.js'
 import { makeInvite } from './invites.js'
+import { timezoneOf } from './sign-up.js'
 
 function stop(message: string): never {
   console.error(`\n${message}\n`)
@@ -49,7 +50,7 @@ const venue =
   known ??
   db
     .insert(venues)
-    .values({ name, city, country, timezone: country === 'MK' ? 'Europe/Skopje' : 'Europe/Belgrade' })
+    .values({ name, city, country, timezone: timezoneOf(country) })
     .returning()
     .get()
 const link = makeInvite(db, { venueId: venue.id, role: 'owner', contact, invitedBy: null }, new Date())

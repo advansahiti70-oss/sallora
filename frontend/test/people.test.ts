@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { afterEach, describe, mock, test } from 'node:test'
 import { call, keepAsking, type Answer, type Problem } from '../src/call.ts'
 import { LANGUAGES, messages } from '../src/i18n/messages.ts'
-import { complaint, day, inviteUrl, showContact, tokenIn } from '../src/people/logic.ts'
+import { checkMinutes, checkSignUp, complaint, day, fieldOf, inviteUrl, showContact, tokenIn } from '../src/people/logic.ts'
 
 describe('signing in and the team', () => {
   test('a phone number is easy to read and stays on one line, and an email address stays as it is', () => {
@@ -37,11 +37,65 @@ describe('signing in and the team', () => {
       { error: 'already_in_team' },
       { error: 'link_over' },
       { error: 'no_connection' },
+      { error: 'bad_venue' },
+      { error: 'bad_city' },
+      { error: 'bad_country' },
+      { error: 'already_registered' },
+      { error: 'not_in_team' },
+      { error: 'not_allowed' },
+      { error: 'out_of_range', field: 'waitingMinutes', min: 2, max: 15 },
     ]
     for (const language of LANGUAGES) {
       const sentences = refusals.map((refusal) => complaint(refusal, messages[language]))
       assert.equal(new Set(sentences).size, refusals.length, `${language}: two refusals sound the same`)
       assert.match(sentences[1] ?? '', /4\s(min|мин)/)
+      assert.match(sentences.at(-1) ?? '', /2\D+15/, 'the range is in the sentence')
+    }
+  })
+})
+
+describe('starting a free pilot (BR-18) and the settings (BR-09, BR-10)', () => {
+  const lirie = { venue: 'Kafe Lisi', city: 'Tetovë', country: 'MK', name: 'Lirie', contact: '070 555 111', password: 'kafe me qumësht' }
+
+  test('the sign-up form says, field by field, what is wrong, before anything is sent', () => {
+    assert.deepEqual(checkSignUp(lirie), {})
+    assert.deepEqual(checkSignUp({ ...lirie, contact: 'lirie@example.com' }), {})
+    assert.deepEqual(checkSignUp({}), {
+      venue: { error: 'bad_venue' },
+      city: { error: 'bad_city' },
+      country: { error: 'bad_country' },
+      name: { error: 'bad_name' },
+      contact: { error: 'bad_contact' },
+      password: { error: 'password_too_short' },
+    })
+    const wrong: [object, string][] = [
+      [{ venue: ' K ' }, 'venue'],
+      [{ venue: 'K'.repeat(61) }, 'venue'],
+      [{ city: '' }, 'city'],
+      [{ country: 'AL' }, 'country'],
+      [{ name: '   ' }, 'name'],
+      [{ contact: 'Lirie' }, 'contact'],
+      [{ contact: '070 55' }, 'contact'],
+      [{ contact: 'lirie@example' }, 'contact'],
+      [{ password: 'kafe' }, 'password'],
+    ]
+    for (const [change, field] of wrong) assert.deepEqual(Object.keys(checkSignUp({ ...lirie, ...change })), [field], JSON.stringify(change))
+  })
+
+  test('a refusal of the back end stands under the field it is about', () => {
+    assert.equal(fieldOf({ error: 'already_registered' }), 'contact')
+    assert.equal(fieldOf({ error: 'password_too_easy' }), 'password')
+    assert.equal(fieldOf({ error: 'out_of_range', field: 'clearingMinutes', min: 1, max: 10 }), 'clearingMinutes')
+    assert.equal(fieldOf({ error: 'no_connection' }), null)
+  })
+
+  test('the waiting time and the clearing time are whole minutes within their limits', () => {
+    const limits = { waitingMinutes: { min: 2, max: 15 }, clearingMinutes: { min: 1, max: 10 } }
+    assert.equal(checkMinutes('waitingMinutes', ' 7 ', limits), 7)
+    assert.equal(checkMinutes('clearingMinutes', '1', limits), 1)
+    for (const written of ['', '1', '16', '4.5', 'five', '-3']) {
+      const problem = { error: 'out_of_range', field: 'waitingMinutes', min: 2, max: 15 }
+      assert.deepEqual(checkMinutes('waitingMinutes', written, limits), problem, written)
     }
   })
 })

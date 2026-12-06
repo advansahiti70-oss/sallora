@@ -64,3 +64,20 @@
   color: var(--quiet);
   font-size: 0.9375rem;
 }
+
+/* What is wrong with it. No status colour (those are for the table board): the same inverted block as a notice. */
+.field__error {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--pen);
+  color: var(--paper);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.field[data-wrong='true'] .field__box {
+  border-color: var(--pen);
+  border-width: 2.5px;
+}

@@ -16,7 +16,7 @@ describe('GET /health', () => {
     assert.equal(body.status, 'ok')
     assert.equal(body.database.status, 'ok')
     if (body.database.status === 'ok') {
-      assert.equal(body.database.migrations, 2)
+      assert.equal(body.database.migrations, 3)
       assert.equal(body.database.tables.length, 24)
       assert.ok(body.database.tables.includes('dining_tables'))
     }
@@ -41,9 +41,13 @@ describe('GET /health', () => {
     assert.equal(res.status, 503)
   })
 
-  test('a path that does not exist is a JSON 404', async () => {
+  test('a path that does not exist is a JSON 404, and under /api it is closed like every other door', async () => {
     const { sqlite, db } = openDatabase(':memory:')
-    const res = await createApp({ sqlite, db }).request('/api/nothing-here')
+    migrateDatabase(db)
+    const app = createApp({ sqlite, db })
+    const res = await app.request('/nothing-here')
     assert.equal(res.status, 404)
+    assert.equal(((await res.json()) as { error: string }).error, 'not_found')
+    assert.equal((await app.request('/api/nothing-here')).status, 401, 'signed out, nobody even learns which doors exist')
   })
 })

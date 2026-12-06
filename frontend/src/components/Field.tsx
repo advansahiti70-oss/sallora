@@ -2,23 +2,34 @@ import { useId, useState, type ComponentProps } from 'react'
 import type { Messages } from '../i18n/messages'
 import './Field.css'
 
-type FieldProps = ComponentProps<'input'> & { label: string; hint?: string }
+type FieldProps = ComponentProps<'input'> & {
+  label: string
+  hint?: string
+  /** What is wrong with what was typed, right under it. Screen readers hear it with the field. */
+  error?: string | null
+}
 
 /** Something to fill in, with its name above it. */
-export function Field({ label, hint, children, ...input }: FieldProps) {
+export function Field({ label, hint, error, children, ...input }: FieldProps) {
   const id = useId()
+  const describedBy = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(' ')
   return (
-    <div className="field">
+    <div className="field" data-wrong={Boolean(error)}>
       <label className="field__label" htmlFor={id}>
         {label}
       </label>
       <div className="field__box">
-        <input {...input} id={id} className="field__input" aria-describedby={hint && `${id}-hint`} />
+        <input {...input} id={id} className="field__input" aria-invalid={Boolean(error)} aria-describedby={describedBy || undefined} />
         {children}
       </div>
       {hint && (
         <p id={`${id}-hint`} className="field__hint">
           {hint}
+        </p>
+      )}
+      {error && (
+        <p id={`${id}-error`} className="field__error">
+          {error}
         </p>
       )}
     </div>

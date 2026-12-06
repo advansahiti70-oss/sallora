@@ -1,6 +1,6 @@
 /**
- * `npm run db:migrate`: creates backend/data/sallora.db if needed, applies the migrations in
- * backend/drizzle/, then prints the tables so you can see what is in the database.
+ * The first half of `npm run db:migrate`: creates backend/data/sallora.db if needed, applies the migrations in
+ * backend/drizzle/, then prints the tables so you can see what is in the database. The second half is demo/seed.ts.
  */
 import { relative, resolve, sep } from 'node:path'
 import { backendRoot, config } from '../config.js'
@@ -24,6 +24,6 @@ console.log(
 )
 console.log(`\n${tables.length} tables:`)
 for (const table of tables) console.log(`  ${table.padEnd(20)} ${columnCount.get(table)} columns`)
-console.log('\nNext: npm run dev, then open http://localhost:3000/health\n')
+console.log() // the practice café (demo/seed.ts) comes next, in development
 
 sqlite.close()

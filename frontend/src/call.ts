@@ -1,10 +1,10 @@
-import type { Refusal } from '@sallora/backend/contract'
+import type { BoardRefusal, Refusal } from '@sallora/backend/contract'
 
 const PATIENCE_MS = 8_000
 const TRY_AGAIN_MS = 3_000
 
 /** Why something didn't work: the back end's own word for it, or no answer at all. */
-export type Problem = Refusal | { error: 'not_now' } | { error: 'no_connection' }
+export type Problem = Refusal | BoardRefusal | { error: 'no_connection' }
 export type Answer<T> = { ok: true; data: T } | { ok: false; problem: Problem }
 
 const NO_CONNECTION: Answer<never> = { ok: false, problem: { error: 'no_connection' } }

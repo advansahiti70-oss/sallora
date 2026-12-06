@@ -45,6 +45,9 @@ export default function Landing() {
         <p className="hero__tagline">{t.tagline}</p>
         <p className="hero__pitch">{t.pitch}</p>
         <p className="hero__offer">{withNumbers(t.offer)}</p>
+        <a className="hero__start" href="/sign-up">
+          {t.startPilot}
+        </a>
       </main>
 
       <footer className="footer">

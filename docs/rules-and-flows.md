@@ -72,7 +72,7 @@ stateDiagram-v2
 
 ## Flow 1: set up a venue (from "yes" to live)
 
-1. The owner agrees to a pilot (in person, or through the "DEMO" form). We create the venue, and the owner gets an invite link by email or WhatsApp, sets a password and picks a language (SQ, MK or EN).
+1. The owner starts a free pilot on the website (*Start your free pilot*): the venue's name, city and country, their own name, their email address or phone number, and a password. That makes the venue and the owner's account, in the language the page was in (SQ, MK or EN), and they are signed in. When we meet an owner in person instead, Sallora makes the venue and sends the owner an invite link by email or WhatsApp.
 2. The owner accepts the terms and the **data-processing agreement**: Sallora processes data on the venue's behalf.
 3. The owner opens a **setup window** (72 h) for the installer.
 4. The installer plugs the Sallora Box into the venue's network and power. The box shows as **Online** in the app.
@@ -96,8 +96,7 @@ sequenceDiagram
     participant M as Manager
     Cam->>SBox: video frames (never leave the venue)
     SBox->>Cloud: T04 Seated 20:14:05 (event only)
-    Note over SBox: no visit for 5 min
-    SBox->>Cloud: T04 Waiting 20:19:05
+    Note over Cloud: no visit for 5 min, so T04 Waiting 20:19:05
     Cloud->>W: "Table 4 has waited 5 minutes."
     alt answered within 2 min
         W->>Cloud: On my way
@@ -109,7 +108,7 @@ sequenceDiagram
 
 1. A guest sits at T04. The box sees a person in T04's zone for 60 seconds in a row, so **T04 → Seated** and the timer starts at 00:00.
 2. A waiter stands at T04 for at least 5 seconds, or taps **Served**. That counts as a visit, and the timer restarts from 00:00.
-3. If there is no visit before the threshold (default 5:00), **T04 → Waiting**. A push alert goes to the waiter whose section includes T04, in their language: *"Table 4 has waited 5 minutes."*
+3. If there is no visit before the threshold (default 5:00), **T04 → Waiting**. The cloud's clock decides this, with the venue's own threshold: the box only says what the camera sees. A push alert goes to the waiter whose section includes T04, in their language: *"Table 4 has waited 5 minutes."*
 4. The waiter taps **On my way**. The alert closes for everyone, and T04 goes back to Seated.
 5. If nobody answers within **2 minutes**, the alert **escalates** to the manager on duty (and to the owner, if they opted in). If no section is assigned, the alert goes to every waiter on shift.
 6. When everyone has left the zone for 60 seconds: if cups, plates or glasses are still detected, **T04 → Needs clearing** and the section's waiter gets an alert after 3 minutes (*"Table 4 needs clearing."*). If the table looks clear, **T04 → Free**.
@@ -175,7 +174,7 @@ sequenceDiagram
 - **BR-23** If the box or a camera is offline for **more than 2 minutes** during service hours, its tables show *Offline* and the owner and manager get one notification.
 
 **People and signing in**
-- **BR-24** People join only with an **invite link**, made for one email address or phone number and one role. It works **once, within 7 days**. Sallora invites the owner, the owner invites managers and waiters, and a manager invites waiters.
+- **BR-24** A café owner **signs up** on the website to start a free pilot: that makes the venue and the owner's account. Everybody else joins with an **invite link**, made for one email address or phone number and one role. It works **once, within 7 days**. Sallora can invite an owner too, the owner invites managers and waiters, and a manager invites waiters. One email address or phone number has one account.
 - **BR-25** Everyone signs in with their own email address or phone number and a password of at least **8 characters** that isn't easy to guess. A phone stays signed in as long as it is used **at least once a month**. A tablet at the bar gets an account of its own, as a waiter.
 - **BR-26** Whoever forgets their password gets a **new link** from the owner or manager; the owner gets it from Sallora. After **5 wrong passwords in a row** the next try waits 1 minute, then longer each time, up to 15 minutes.
 - **BR-27** Whoever is removed from the team is signed out **at once, everywhere**. The links they made stop working, and their account is deleted, unless they work at another venue with Sallora.

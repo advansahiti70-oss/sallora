@@ -213,6 +213,11 @@ function Board({ me, onSignedOut }: SignedInPage) {
               {t.team}
             </a>
           )}
+          {me.canChangeSettings && (
+            <a className="action action--quiet" href="/settings">
+              {t.settings}
+            </a>
+          )}
           <button type="button" className="action action--quiet" onClick={() => void signOut()}>
             {t.signOut}
           </button>

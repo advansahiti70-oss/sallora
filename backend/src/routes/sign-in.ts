@@ -1,5 +1,6 @@
 import { eq } from 'drizzle-orm'
 import { Hono, type Context } from 'hono'
+import type { ContentfulStatusCode } from 'hono/utils/http-status'
 import type { Db } from '../db/client.js'
 import { LANGUAGES, users, venueMembers, venues } from '../db/schema.js'
 import { readFields } from '../json.js'
@@ -7,10 +8,11 @@ import { createPasswordCheck, readLanguage } from '../people/accounts.js'
 import { readContact } from '../people/contact.js'
 import type { Me } from '../people/contract.js'
 import { acceptInvite, readInvitation } from '../people/invites.js'
-import { refuse } from '../people/refuse.js'
-import { CAN_INVITE, canTap } from '../people/roles.js'
+import { CAN_INVITE, canTap, may } from '../people/roles.js'
 import { endSession, findSession, startSession, tidyUp, type SignedIn } from '../people/sessions.js'
-import { onlySignedIn, type SessionCookie } from '../people/signed-in.js'
+import type { SessionCookie, SignedInEnv } from '../people/signed-in.js'
+import { signUp } from '../people/sign-up.js'
+import { refuse } from '../refuse.js'
 
 const toMe = ({ role, user, venue }: SignedIn): Me => ({
   name: user.name,
@@ -19,25 +21,35 @@ const toMe = ({ role, user, venue }: SignedIn): Me => ({
   language: user.language,
   canTap: canTap(role),
   canInvite: CAN_INVITE[role],
+  canChangeSettings: may('changeSettings', role),
 })
 
-/** Signing in and out, and what an invite link opens. These doors are open to everybody: here people say who they are. */
+/**
+ * Signing up, in and out, and what an invite link opens. All of these except PATCH /api/me are open doors (OPEN_DOORS in
+ * app.ts): here people say who they are.
+ */
 export function signInRoutes({ db, cookie }: { db: Db; cookie: SessionCookie }) {
   const checkPassword = createPasswordCheck(db)
 
   /** From here on this phone is signed in. The answer says who it is. */
-  const welcome = (c: Context, memberId: number) => {
+  const welcome = (c: Context, memberId: number, status: ContentfulStatusCode = 200) => {
     const now = new Date()
     tidyUp(db, now)
     endSession(db, cookie.read(c)) // whoever used this phone before is signed out
     const token = startSession(db, memberId, now)
     cookie.give(c, token)
     const me = findSession(db, token, now)
-    return c.json(me ? toMe(me) : null)
+    return c.json(me ? toMe(me) : null, status)
   }
 
   return (
-    new Hono()
+    new Hono<SignedInEnv>()
+      // BR-18, BR-24: a café owner starts a free pilot. Answers 201 with who is signed in now.
+      .post('/api/sign-up', async (c) => {
+        const made = await signUp(db, await readFields(c))
+        return 'error' in made ? refuse(c, made) : welcome(c, made.memberId, 201)
+      })
+
       .post('/api/sign-in', async (c) => {
         const fields = await readFields(c)
         const contact = readContact(fields.contact)
@@ -75,11 +87,11 @@ export function signInRoutes({ db, cookie }: { db: Db; cookie: SessionCookie }) 
         return c.json(me ? toMe(me) : null)
       })
 
-      // The language of the board is also the language of the alerts and reports (BR-15), so the account knows it.
-      .patch('/api/me', onlySignedIn(db, cookie), async (c) => {
+      // Behind the lock. The language of the board is also the language of the alerts and reports (BR-15).
+      .patch('/api/me', async (c) => {
         const me = c.get('me')
         const language = readLanguage((await readFields(c)).language)
-        if (!language) return c.json({ error: 'unknown_language', languages: LANGUAGES }, 400)
+        if (!language) return c.json({ error: 'unknown_language', languages: LANGUAGES, message: 'The language is sq, mk or en.' }, 400)
         db.update(users).set({ language }).where(eq(users.id, me.user.id)).run()
         return c.json(toMe({ ...me, user: { ...me.user, language } }))
       })

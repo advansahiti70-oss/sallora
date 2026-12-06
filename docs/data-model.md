@@ -6,7 +6,7 @@
 
 - **Source of truth:** [`backend/src/db/schema.ts`](../backend/src/db/schema.ts). Every table and rule is there, with the rule IDs in comments.
 - **The picture** ([`data-model.svg`](data-model.svg)) and **the DBML** ([`data-model.dbml`](data-model.dbml)) are drawn from that file by `npm run db:diagram`, so they always match the code. To see the model on [dbdiagram.io](https://dbdiagram.io), paste the DBML into its editor and arrange the tables however you like.
-- **Migrations:** [`0000_initial.sql`](../backend/drizzle/0000_initial.sql) creates the first 23 tables, and [`0001_sessions.sql`](../backend/drizzle/0001_sessions.sql) adds the one for signing in. `npm run db:migrate` applies whatever is missing to `backend/data/sallora.db`.
+- **Migrations:** [`0000_initial.sql`](../backend/drizzle/0000_initial.sql) creates the first 23 tables, [`0001_sessions.sql`](../backend/drizzle/0001_sessions.sql) adds the one for signing in, and [`0002_clock_events.sql`](../backend/drizzle/0002_clock_events.sql) lets `table_events.source` be `clock` (below). `npm run db:migrate` applies whatever is missing to `backend/data/sallora.db`, and in development adds the practice café with one test login per role (`backend/demo/seed.ts`).
 
 ## What Sallora never stores (privacy by design)
 
@@ -49,7 +49,7 @@
 | `service_hours` | Opening hours per weekday; closing after midnight is allowed | BR-13, BR-15 |
 | `shifts` | A working period and its manager on duty | BR-12 |
 | `shift_assignments` | Who works the shift and which section they cover | BR-11 |
-| `table_events` | What happened at a table: a state change or a visit, people count, from the box or a tap. Kept 13 months. | BR-01, BR-06, BR-07, BR-08, BR-21 |
+| `table_events` | What happened at a table: a state change or a visit, people count. `source` says where it came from: the box, a tap (never whose), or the server's clock, which decides *Waiting* when nobody visited for the venue's waiting time. Kept 13 months. | BR-01, BR-06, BR-07, BR-08, BR-09, BR-21 |
 | `alerts` | Waiting and needs-clearing alerts: opened, escalated, resolved, and how (tap, seen or expired), never who | BR-06, BR-09 to BR-14 |
 | `outages` | A box or camera offline for more than 2 minutes: one push, then one SMS after 10 minutes | BR-23 |
 | `push_subscriptions` | The phones and browsers that receive push alerts | BR-14, Flow 1.8 |

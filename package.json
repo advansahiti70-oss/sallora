@@ -12,10 +12,12 @@
     "node": ">=22.12"
   },
   "scripts": {
-    "dev": "concurrently --kill-others --names backend,frontend --prefix-colors blue,yellow \"npm run dev -w backend\" \"npm run dev -w frontend\"",
+    "dev": "concurrently --kill-others-on-fail --names backend,frontend,box --prefix-colors blue,yellow,gray \"npm run dev -w backend\" \"npm run dev -w frontend\" \"npm run practice -w backend\"",
     "demo": "concurrently --kill-others --names backend,frontend --prefix-colors blue,yellow \"npm run demo -w backend\" \"npm run dev -w frontend\"",
     "invite:owner": "npm run invite:owner -w backend --",
     "db:migrate": "npm run db:migrate -w backend",
+    "db:seed": "npm run db:seed -w backend",
+    "db:history": "npm run db:history -w backend --",
     "db:generate": "npm run db:generate -w backend --",
     "db:diagram": "npm run db:diagram -w backend",
     "db:studio": "npm run db:studio -w backend",

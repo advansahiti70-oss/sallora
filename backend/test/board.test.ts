@@ -60,8 +60,8 @@ async function minutesLater(minutes: number) {
   await fromBox([])
 }
 
-/** The box says that something happens right now. */
-async function boxSees(table: number, what: BoxEvent['kind'] | 'seated' | 'waiting' | 'needs_clearing' | 'free' | 'offline') {
+/** The box says that something happens right now. It never says Waiting: that is the server's clock (BR-09). */
+async function boxSees(table: number, what: BoxEvent['kind'] | 'seated' | 'needs_clearing' | 'free') {
   const now = new Date().toISOString()
   const res = await fromBox([what === 'visit' ? { kind: 'visit', table, at: now } : { kind: 'state', state: what, table, at: now }])
   assert.equal(res.status, 200)
@@ -100,18 +100,27 @@ describe('the board follows the box', () => {
     assert.deepEqual(await table(4), { state: 'seated', minutes: 0 })
   })
 
-  test('BR-09: a waiting table keeps counting from the last visit', async () => {
+  test('BR-09: a table nobody visited for 5 minutes waits, and keeps counting from the last visit', async () => {
     await boxSees(4, 'seated')
-    await minutesLater(5)
-    await boxSees(4, 'waiting')
+    await minutesLater(4)
+    assert.equal((await table(4)).state, 'seated')
+    await minutesLater(1)
     await minutesLater(1)
     assert.deepEqual(await table(4), { state: 'waiting', minutes: 6 })
+    assert.deepEqual(history(), ['box: seated', 'clock: waiting'])
+  })
+
+  test('BR-09: the box still seeing the same guests does not end the waiting', async () => {
+    await boxSees(4, 'seated')
+    await minutesLater(6)
+    await boxSees(4, 'seated')
+    assert.deepEqual(await table(4), { state: 'waiting', minutes: 6 })
+    assert.deepEqual(history(), ['box: seated', 'clock: waiting'])
   })
 
   test('BR-08: a visit ends the waiting and restarts the timer, and is in the history once', async () => {
     await boxSees(4, 'seated')
     await minutesLater(6)
-    await boxSees(4, 'waiting')
     await minutesLater(1)
     const now = new Date().toISOString()
     await fromBox([
@@ -120,7 +129,16 @@ describe('the board follows the box', () => {
     ])
     await minutesLater(1)
     assert.deepEqual(await table(4), { state: 'seated', minutes: 1 })
-    assert.deepEqual(history(), ['box: seated', 'box: waiting', 'box: visit', 'box: seated'])
+    assert.deepEqual(history(), ['box: seated', 'clock: waiting', 'box: visit', 'box: seated'])
+  })
+
+  test('BR-08: a visit the box saw just before the waiting time counts, also when it arrives a moment later', async () => {
+    await boxSees(4, 'seated')
+    await minutesLater(5)
+    assert.equal((await table(4)).state, 'waiting', 'the clock knows of no visit')
+    await fromBox([{ kind: 'visit', table: 4, at: new Date(Date.now() - 10_000).toISOString() }])
+    assert.equal((await table(4)).state, 'seated')
+    assert.deepEqual(history(), ['box: seated', 'clock: waiting', 'box: visit', 'box: seated'])
   })
 
   test('BR-10: when the guests have gone, the timer counts how long the cups have been there', async () => {
@@ -143,12 +161,11 @@ describe('the board follows the box', () => {
     const message = [
       { kind: 'state', state: 'seated', table: 4, at: at(0), people: 2 },
       { kind: 'visit', table: 4, at: at(1) },
-      { kind: 'state', state: 'waiting', table: 4, at: at(7) },
     ]
     await minutesLater(8)
     await fromBox(message)
     await fromBox(message)
-    assert.deepEqual(history(), ['box: seated', 'box: visit', 'box: waiting'])
+    assert.deepEqual(history(), ['box: seated', 'box: visit', 'clock: waiting'])
     assert.deepEqual(await table(4), { state: 'waiting', minutes: 7 })
   })
 
@@ -196,6 +213,8 @@ describe('the door for the box', () => {
       ['a picture', { ...seated, picture: 'data:image/jpeg;base64,AAAA' }],
       ['who it was', { ...seated, person: 'Ana' }],
       ['an unknown state', { ...seated, state: 'angry' }],
+      ['Waiting, which is up to the server (BR-09)', { ...seated, state: 'waiting' }],
+      ['Offline, which is up to the server (BR-23)', { ...seated, state: 'offline' }],
       ['a visit with a state', { ...seated, kind: 'visit' }],
       ['no time', { kind: 'visit', table: 4 }],
       ['half a person', { ...seated, people: 0.5 }],
@@ -218,23 +237,23 @@ describe('taps on the board', () => {
   test('Flow 2.4: "On my way" ends the waiting for everyone, and the box hears about it', async () => {
     await boxSees(4, 'seated')
     await minutesLater(6)
-    await boxSees(4, 'waiting')
     const res = await tap(4, 'on_my_way')
     const board = (await res.json()) as Board
     assert.equal(board.tables[0]?.state, 'seated')
     assert.deepEqual(await table(4), { state: 'seated', minutes: 0 })
-    assert.deepEqual(history(), ['box: seated', 'box: waiting', 'tap: visit', 'tap: seated'])
+    assert.deepEqual(history(), ['box: seated', 'clock: waiting', 'tap: visit', 'tap: seated'])
 
     const answer = (await (await fromBox([])).json()) as BoxAnswer
     assert.deepEqual(answer.tables[0], { number: 4, state: 'seated', lastVisitAt: at(6) })
   })
 
-  test('"waiting" that the box sent before it heard about the tap does not undo the tap', async () => {
+  test('the box, which still sees the same guests after a tap, does not undo it', async () => {
     await boxSees(4, 'seated')
     await minutesLater(5)
     await tap(4, 'served')
-    await boxSees(4, 'waiting')
-    assert.deepEqual(await table(4), { state: 'seated', minutes: 0 })
+    await boxSees(4, 'seated')
+    await minutesLater(1)
+    assert.deepEqual(await table(4), { state: 'seated', minutes: 1 })
   })
 
   test('BR-08: "Served" restarts the timer of a seated table', async () => {
@@ -252,7 +271,7 @@ describe('taps on the board', () => {
     assert.equal((await tap(4, 'cleared')).status, 200)
     assert.equal((await tap(4, 'cleared')).status, 200)
     assert.equal((await table(4)).state, 'free')
-    assert.deepEqual(history(), ['box: seated', 'box: needs_clearing', 'tap: free'])
+    assert.deepEqual(history(), ['box: seated', 'clock: waiting', 'box: needs_clearing', 'tap: free'])
   })
 
   test('refuses a tap that makes no sense right now', async () => {
@@ -293,14 +312,15 @@ describe('live updates', () => {
     }
   }
 
-  test('an open board gets everything at once, and again at every change by the box or a colleague', async () => {
+  test('an open board gets everything at once, and again at every change by the box, the clock or a colleague', async () => {
     await boxSees(4, 'seated')
     const [anas, besas] = [await openBoard(), await openBoard()]
     assert.equal((await anas.next()).tables[0]?.state, 'seated')
     assert.equal((await besas.next()).tables[0]?.state, 'seated')
 
-    await minutesLater(5)
-    await boxSees(4, 'waiting')
+    await minutesLater(2) // nothing changes, so nothing is sent
+    await minutesLater(2)
+    await minutesLater(1) // the clock: Waiting
     assert.equal((await anas.next()).tables[0]?.state, 'waiting')
     assert.equal((await besas.next()).tables[0]?.state, 'waiting')
 

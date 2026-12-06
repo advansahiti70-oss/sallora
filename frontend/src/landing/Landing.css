@@ -73,6 +73,26 @@
   font-weight: 600;
 }
 
+/* Starting a free pilot. Ink, not Saffron: on Crema, Saffron is too faint for text (brand book). */
+.hero__start {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 52px;
+  margin-top: 20px;
+  padding: 0 28px;
+  border-radius: 12px;
+  background: var(--ink);
+  color: var(--crema);
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.hero__start:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+}
+
 .num {
   font-family: var(--font-mono);
   font-weight: 700;

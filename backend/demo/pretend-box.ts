@@ -1,19 +1,23 @@
 /**
- * Plays the part of the Sallora Box: guests who don't exist come, wait, are served and leave, in real time.
+ * Plays the part of the Sallora Box: guests who don't exist come, are served and leave, in real time. Like a real box it
+ * only says what a camera sees: guests, visits, cups. Whether a table waits is the server's clock (BR-09).
  * It knows nothing about the database. It knocks on the same door as a real box and listens to the answer.
  */
-import type { BoxAnswer, BoxEvent, BoxMessage } from '../src/board/contract.js'
+import type { BoxAnswer, BoxEvent, BoxMessage, SeenState } from '../src/board/contract.js'
 
 const SECOND = 1000
 const MINUTE = 60 * SECOND
-const WAITING_AFTER = 5 * MINUTE // BR-09
 
 const between = (from: number, to: number) => from + Math.random() * (to - from)
 const soon = (now: number) => now + between(8 * SECOND, 4 * MINUTE)
-const nextRound = (now: number) => now + between(1.5 * MINUTE, 7 * MINUTE) // a waiter comes by; after 5 minutes it is late
+/** A pretend waiter comes by. After the venue's waiting time (5 minutes, unless somebody changed it) the table waits. */
+const nextRound = (now: number) => now + between(1.5 * MINUTE, 7 * MINUTE)
+/** When a table waits, the people on the board get a moment to tap On my way before a pretend waiter comes. */
+const timeForPeople = (now: number) => now + between(45 * SECOND, 2.5 * MINUTE)
 
 type Table = {
   number: number
+  /** What the server said last, and what the camera saw since. */
   state: 'free' | 'seated' | 'waiting' | 'needs_clearing'
   lastVisit: number
   waiterComes: number
@@ -41,14 +45,14 @@ export async function pretendToBeABox(url: string, key: string, leaveAlone: numb
       number,
       state: state === 'offline' ? 'free' : state,
       lastVisit: lastVisitAt ? Date.parse(lastVisitAt) : 0,
-      waiterComes: start + between(40 * SECOND, 4 * MINUTE),
+      waiterComes: state === 'waiting' ? timeForPeople(start) : start + between(40 * SECOND, 4 * MINUTE),
       next: state === 'seated' || state === 'waiting' ? start + between(1 * MINUTE, 12 * MINUTE) : soon(start),
     }))
 
-  /** What happens at this table in this second. */
+  /** What the camera sees at this table in this second. */
   function live(table: Table, now: number): BoxEvent[] {
     const base = { table: table.number, at: new Date(now).toISOString() }
-    const becomes = (state: Table['state'], people?: number): BoxEvent => {
+    const becomes = (state: SeenState, people?: number): BoxEvent => {
       table.state = state
       return { kind: 'state', state, ...base, ...(people === undefined ? {} : { people }) }
     }
@@ -63,31 +67,30 @@ export async function pretendToBeABox(url: string, key: string, leaveAlone: numb
       table.next = soon(now)
       return [becomes('free', 0)]
     }
+    // Guests are there, waiting or not.
     if (now >= table.next) {
       const cupsLeft = Math.random() < 0.75
       table.next = cupsLeft ? now + between(1 * MINUTE, 4 * MINUTE) : soon(now)
       return [becomes(cupsLeft ? 'needs_clearing' : 'free', 0)]
     }
     if (now >= table.waiterComes) {
-      const waited = table.state === 'waiting'
-      Object.assign(table, { lastVisit: now, waiterComes: nextRound(now) })
-      return [{ kind: 'visit', ...base }, ...(waited ? [becomes('seated')] : [])]
-    }
-    if (table.state === 'seated' && now - table.lastVisit >= WAITING_AFTER) {
-      table.waiterComes = Math.max(table.waiterComes, now + between(30 * SECOND, 2 * MINUTE))
-      return [becomes('waiting')]
+      Object.assign(table, { state: 'seated', lastVisit: now, waiterComes: nextRound(now) })
+      return [{ kind: 'visit', ...base }]
     }
     return []
   }
 
-  /** People tapped on the board: the box restarts its own timers (see BoxAnswer). */
+  /** What the server answered: somebody tapped on the board, or its clock says that a table waits. */
   function listen(answer: BoxAnswer, now: number): void {
     for (const told of answer.tables) {
       const table = tables.find(({ number }) => number === told.number)
       if (!table) continue
       const visit = told.lastVisitAt ? Date.parse(told.lastVisitAt) : 0
-      if (visit > table.lastVisit && (table.state === 'seated' || table.state === 'waiting')) {
-        Object.assign(table, { state: 'seated', lastVisit: visit, waiterComes: nextRound(now) })
+      const withGuests = table.state === 'seated' || table.state === 'waiting'
+      if (withGuests && visit > table.lastVisit) {
+        Object.assign(table, { state: 'seated', lastVisit: visit, waiterComes: nextRound(now) }) // On my way, or Served
+      } else if (told.state === 'waiting' && table.state === 'seated') {
+        Object.assign(table, { state: 'waiting', waiterComes: Math.max(table.waiterComes, timeForPeople(now)) })
       }
       if (told.state === 'free' && table.state === 'needs_clearing') Object.assign(table, { state: 'free', next: soon(now) })
     }

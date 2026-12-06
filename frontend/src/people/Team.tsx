@@ -9,7 +9,7 @@ import { useLanguage } from '../i18n/useLanguage'
 import { useHoldsStill } from '../useHoldsStill'
 import { usePage } from '../usePage'
 import { Complaint } from './Complaint'
-import { day, inviteUrl, showContact } from './logic'
+import { complaint, day, inviteUrl, showContact } from './logic'
 import './People.css'
 import { SignedIn, type SignedInPage } from './SignedIn'
 
@@ -58,6 +58,8 @@ function Team({ me, onSignedOut }: SignedInPage) {
   const [opened, setOpened] = useState<Opened | null>(null)
   const [problem, setProblem] = useState<Problem | null>(null)
   const [sending, setSending] = useState(false)
+  /** A colleague was faster: the person or the link is gone already. Said at the top, with the team as it is now. */
+  const [news, setNews] = useState<string | null>(null)
 
   useEffect(() => {
     const hear = (answer: Answer<TeamNow>) => {
@@ -84,6 +86,7 @@ function Team({ me, onSignedOut }: SignedInPage) {
 
   const show = (next: Opened | null) => {
     setProblem(null)
+    setNews(null)
     setOpened(next)
   }
 
@@ -94,8 +97,17 @@ function Team({ me, onSignedOut }: SignedInPage) {
     const answer = await call<T>(...what)
     setSending(false)
     if (answer.ok) return answer.data
-    if (answer.problem.error === 'signed_out') onSignedOut()
-    else setProblem(answer.problem)
+    const { error } = answer.problem
+    if (error === 'signed_out') {
+      onSignedOut()
+    } else if (error === 'not_in_team' || error === 'link_over') {
+      const now = await call<TeamNow>('GET', '/api/team')
+      if (now.ok) setTeam(now.data)
+      show(null)
+      setNews(complaint(answer.problem, t))
+    } else {
+      setProblem(answer.problem)
+    }
   }
 
   const makeLink = async (path: string, body?: object) => {
@@ -126,7 +138,7 @@ function Team({ me, onSignedOut }: SignedInPage) {
   const holdsStill = useHoldsStill(String(sure)) // a double tap on Remove must not answer the question that follows
 
   return (
-    <StaffPage venue={me.venue} language={language} onLanguage={chooseLanguage} notice={lost && team ? t.tryingAgain : null}>
+    <StaffPage venue={me.venue} language={language} onLanguage={chooseLanguage} notice={lost && team ? t.tryingAgain : news}>
       <main className="team">
         <div className="team__top">
           <h1 className="team__title">{t.team}</h1>

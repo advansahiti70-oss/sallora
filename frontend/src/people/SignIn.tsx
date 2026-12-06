@@ -72,6 +72,12 @@ export function SignIn({ onSignedIn }: { onSignedIn: (me: Me) => void }) {
           )}
         </form>
         <p className="door__help">{t.forgotPassword}</p>
+        <p className="door__help">
+          {t.firstTime}{' '}
+          <a className="door__link" href="/sign-up">
+            {t.startPilot}
+          </a>
+        </p>
       </main>
     </StaffPage>
   )

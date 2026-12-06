@@ -41,7 +41,7 @@ export const TABLE_STATES = ['free', 'seated', 'waiting', 'needs_clearing', 'off
 export const TABLE_MARKS = ['reserved', 'closed'] as const
 export const ZONE_SOURCES = ['claude', 'manual'] as const
 export const EVENT_KINDS = ['state', 'visit'] as const
-export const EVENT_SOURCES = ['box', 'tap'] as const
+export const EVENT_SOURCES = ['box', 'tap', 'clock'] as const // clock: nobody visited for the waiting time (BR-09)
 export const ALERT_KINDS = ['waiting', 'needs_clearing'] as const
 export const ALERT_RESOLUTIONS = ['tap', 'seen', 'expired'] as const
 export const REPORT_KINDS = ['nightly', 'weekly', 'pilot', 'monthly'] as const
@@ -409,7 +409,8 @@ export const shiftAssignments = sqliteTable(
 )
 
 /**
- * What happened at a table, sent by the box as it happens (Flow 3.1) or by a tap in the app.
+ * What happened at a table: sent by the box as it happens (Flow 3.1), tapped in the app, or decided by the server's
+ * clock when nobody visited for the waiting time (BR-09).
  * BR-01: only the table, the state, the time and the number of people, never images.
  * Taps do not record who tapped (BR-06). Kept for 13 months, then only monthly totals remain (BR-21).
  */
